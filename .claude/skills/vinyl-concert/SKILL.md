@@ -14,7 +14,7 @@ description: 維護「黑膠音樂會」（D:\Personal_Git\vinyl-concert，本�
 | `server.js` | Node 內建 http 伺服器（不用 Express），埠 5178，只聽 127.0.0.1。路由：`/api/intro`（Gemini 產生簡介，結構化輸出）、`/api/tts`（Gemini 語音合成）、`/api/config`（GET 回傳 `hasKey`、`version`；POST 存金鑰）、其餘為 `public/` 靜態檔 |
 | `public/index.html` | 版面：外框、標題與齒輪選單、正在播放、客廳場景、播放列、今晚曲目、對話框（編輯歌曲、設定）、亮度遮罩 `#dimmer` |
 | `public/app.js` | 全部前端邏輯，用 `// ---------- 區塊 ----------` 分段：資料、清單、編輯、朗讀、播放器、選項、設定、CSV、齒輪選單、收放 |
-| `public/style.css` | 復古海報風格；客廳動態效果（唱片轉、真空管亮、喇叭震、茶杯冒煙、燈光、灰塵）用百分比定位在 `room.jpg` 上 |
+| `public/style.css` | 復古海報風格，外框與今晚曲目為暗色系（夜間不刺眼）；客廳動態效果（唱片轉、真空管亮、喇叭震、茶杯冒煙、燈光、灰塵）用百分比定位在 `room.jpg` 上 |
 | `public/img/room.jpg` | 寫實客廳照（2456×944）。牆上經文畫（以賽亞書 60:19）的暗胡桃木畫框約在 x 1856–2060、y 79–344 |
 | `config.json` | 本機設定，**不進 git**：`geminiKey`、`geminiModel`（簡介模型）、`ttsModel`（語音模型） |
 | `tts-cache/` | 語音快取，**不進 git**。檔名是「聲音＋風格指示＋稿子」的 SHA-1 |

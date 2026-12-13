@@ -260,39 +260,42 @@ main.collapsed .room-img {
 .stage.bar-collapsed .controls { padding: 0; border-top-width: 0; height: 0; }
 .stage.bar-collapsed .controls > :not(.bar-toggle) { display: none; }
 
-/* ---------- 右：今晚曲目（米色紙卡） ---------- */
+/* ---------- 右：今晚曲目（深色胡桃木卡，晚上不刺眼） ---------- */
 .list {
-  min-height: 0; overflow: auto; background: #f8efdc;
-  border: 3px solid var(--ink); outline: 1px solid var(--ink); outline-offset: -8px; padding: 18px 16px;
+  --l-text: #e8dcc4; --l-soft: #a88b62; --l-line: #4a3320;
+  min-height: 0; overflow: auto; background: linear-gradient(#26170d, #1f130a); color: var(--l-text);
+  border: 3px solid #6b4c22; outline: 1px solid #8a6a3a; outline-offset: -8px; padding: 18px 16px;
+  scrollbar-color: #6b4c22 transparent;
 }
 .list-title {
   margin: 0 0 12px; font-family: var(--serif); font-weight: 900; font-size: 22px; letter-spacing: .3em; text-indent: .3em;
-  display: flex; align-items: center; gap: 12px;
+  display: flex; align-items: center; gap: 12px; color: #e6c58a;
 }
-.list-title::before, .list-title::after { content: ""; flex: 1; height: 1.5px; background: var(--ink); }
+.list-title::before, .list-title::after { content: ""; flex: 1; height: 1.5px; background: #8a6a3a; }
 .list-head { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; }
-.list-head .all { display: flex; align-items: center; gap: 5px; font-size: 13px; color: var(--ink-soft); white-space: nowrap; cursor: pointer; padding-left: 4px; }
-.list-head input[type=search] { flex: 1; min-width: 0; background: #fffaf0; border: 1px solid #b89f7a; border-radius: 4px; padding: 6px 10px; }
-#count { color: var(--ink-soft); font-size: 13px; white-space: nowrap; }
+.list-head .all { display: flex; align-items: center; gap: 5px; font-size: 13px; color: var(--l-soft); white-space: nowrap; cursor: pointer; padding-left: 4px; }
+.list-head input[type=search] { flex: 1; min-width: 0; background: #140c06; color: var(--l-text); border: 1px solid #6b4c22; border-radius: 4px; padding: 6px 10px; }
+.list-head input[type=search]::placeholder { color: #7d6548; }
+#count { color: var(--l-soft); font-size: 13px; white-space: nowrap; }
 #songList { list-style: none; padding: 0; margin: 0; counter-reset: track; }
 #songList li {
   counter-increment: track; display: grid; grid-template-columns: 26px 20px 1fr auto; gap: 4px; align-items: center;
-  padding: 9px 6px; cursor: pointer; border-bottom: 1px dashed #c7b18c;
+  padding: 9px 6px; cursor: pointer; border-bottom: 1px dashed var(--l-line);
 }
-#songList li::before { content: counter(track, decimal-leading-zero); font-family: "Playfair Display", Georgia, serif; color: var(--ink-soft); font-size: 14px; }
-#songList li:hover { background: #efe1c4; }
+#songList li::before { content: counter(track, decimal-leading-zero); font-family: "Playfair Display", Georgia, serif; color: var(--l-soft); font-size: 14px; }
+#songList li:hover { background: #33200f; }
 #songList li.off .t, #songList li.off .s, #songList li.off::before { opacity: .45; }
-#songList li.off .t { text-decoration: line-through; text-decoration-color: #7a5f4780; }
+#songList li.off .t { text-decoration: line-through; text-decoration-color: #a88b6280; }
 #songList .pick, #checkAll { width: 16px; height: 16px; margin: 0; accent-color: var(--label); cursor: pointer; }
-#songList li.current { background: #ead6b0; }
-#songList li.current::before { content: "♪"; color: var(--label); font-size: 18px; }
+#songList li.current { background: #3f2913; }
+#songList li.current::before { content: "♪"; color: #e8a060; font-size: 18px; }
 #songList .t { font-family: var(--serif); font-weight: 700; font-size: 16px; }
-#songList .s { font-size: 13px; color: var(--ink-soft); }
+#songList .s { font-size: 13px; color: var(--l-soft); }
 #songList .ops { display: flex; gap: 2px; align-items: center; opacity: .4; }
 #songList li:hover .ops { opacity: 1; }
-#songList .ops button { padding: 1px 6px; font-size: 12px; background: transparent; border-color: transparent; }
-#songList .ops button:hover { border-color: #b89f7a; background: #fffaf0; }
-.empty { color: var(--ink-soft); text-align: center; padding: 24px 0; font-family: var(--serif); line-height: 1.8; }
+#songList .ops button { padding: 1px 6px; font-size: 12px; background: transparent; border-color: transparent; color: var(--l-text); }
+#songList .ops button:hover { border-color: #6b4c22; background: #140c06; }
+.empty { color: var(--l-soft); text-align: center; padding: 24px 0; font-family: var(--serif); line-height: 1.8; }
 
 /* ---------- 對話框 ---------- */
 dialog {
