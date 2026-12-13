@@ -53,7 +53,7 @@ button.primary:hover { background: #5a3e29; }
 }
 
 /* 標題（寫在綠色框裡） */
-.stage-head { position: relative; z-index: 4; text-align: center; padding: clamp(8px, 1.6vh, 18px) 70px 0; }
+.stage-head { position: relative; z-index: 10; /* 要高於下方的正在播放區，齒輪選單才點得到 */ text-align: center; padding: clamp(8px, 1.6vh, 18px) 70px 0; }
 .stage-head h1 {
   margin: 0; font-family: var(--serif); font-weight: 900; font-size: clamp(30px, 5.2vh, 60px);
   letter-spacing: .18em; text-indent: .18em; line-height: 1.1; color: #f8ecd4;
