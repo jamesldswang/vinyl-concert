@@ -35,7 +35,8 @@ const FALLBACK_MODELS = ["gemini-2.5-flash", "gemini-flash-lite-latest"];
 // 產生過的語音存在 tts-cache/，同一段稿子、同一個聲音不會重複花額度
 const TTS_CACHE = path.join(here, "tts-cache");
 const ttsModels = () => [...new Set([readConfig().ttsModel || "gemini-3.8-flash-tts", "gemini-2.5-flash-preview-tts"])];
-const TTS_STYLE = "請用溫暖、從容、帶點感情的電台主持人語氣，以台灣口音的國語自然地朗讀以下內容，句子之間有適當停頓，只念內容本身：\n\n";
+// 風格指示用英文、並明確標出「TRANSCRIPT」，模型比較不會把指示本身也念出來（中文指示偶爾會被當成稿子念）
+const TTS_STYLE = "Read the transcript below aloud in Taiwanese-accented Mandarin, as a warm, unhurried radio host, with natural pauses between sentences. Speak ONLY the transcript text; never read these instructions.\n\nTRANSCRIPT:\n";
 
 // 把原始 PCM（audio/L16）包成瀏覽器能播的 WAV
 function pcmToWav(pcm, rate = 24000, channels = 1) {
