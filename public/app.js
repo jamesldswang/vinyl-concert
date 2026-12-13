@@ -118,6 +118,9 @@ $("dlgSong").addEventListener("close", () => {
   // 先在背景把這首的簡介語音準備好
   if (settings.engine === "gemini" && settings.speak) fetchTts(introScript(data)).catch(() => {});
   if (editing && editing.id === currentId) showInfo(editing);
+  // 順便問要不要存進歌單資料夾（存到目前使用中的檔案，不再另外確認）
+  const target = settings.csvFile || csvFileName();
+  if (confirm(`已${editing ? "更新" : "新增"}「${data.title}」。\n\n要同時存進歌單資料夾的「${target}」嗎？`)) saveToFolder(target);
 });
 
 form.addEventListener("submit", (e) => {
@@ -569,6 +572,7 @@ function importCsv(buf) {
   songs = replace ? imported : songs.concat(imported);
   saveSongs();
   alert(`已匯入 ${imported.length} 首` + (skipped ? `，略過 ${skipped} 列（缺歌名或連結無效）` : "") + "。");
+  return true;
 }
 
 // ---------- 歌單資料夾（例如 Google 雲端硬碟） ----------
@@ -589,7 +593,8 @@ $("dlgCsv").addEventListener("close", async () => {
   if ($("dlgCsv").returnValue !== "ok" || !$("csvFileSel").value) return;
   const r = await fetch("/api/csv/file?name=" + encodeURIComponent($("csvFileSel").value));
   if (!r.ok) return alert((await r.json().catch(() => ({}))).error || "讀取失敗");
-  importCsv(await r.arrayBuffer());
+  // 記住這個檔案，之後新增歌曲時就存回它
+  if (importCsv(await r.arrayBuffer())) { settings.csvFile = $("csvFileSel").value; saveSettings(); }
 });
 
 $("btnFolderSave").onclick = async () => {
@@ -599,9 +604,25 @@ $("btnFolderSave").onclick = async () => {
   try { list = await (await fetch("/api/csv/list")).json(); } catch { return alert("未連到本機伺服器，請用 start.bat 開啟。"); }
   if (list.error) return alert(list.error + "\n\n可到「設定」修改歌單資料夾。");
   if (list.files.some((f) => f.name === name) && !confirm(`資料夾裡已有「${name}」，要覆蓋嗎？`)) return;
-  const d = await postJson("/api/csv/file?name=" + encodeURIComponent(name), { text: buildCsv() }).catch(() => ({ error: "存檔失敗" }));
-  alert(d.error ? d.error : `已存到：\n${d.saved}`);
+  saveToFolder(name);
 };
+
+// 把整份歌單寫進資料夾裡的檔案，並記住它是目前使用中的檔案
+async function saveToFolder(name) {
+  const d = await postJson("/api/csv/file?name=" + encodeURIComponent(name), { text: buildCsv() })
+    .catch(() => ({ error: "存檔失敗：未連到本機伺服器" }));
+  if (d.error) { alert(d.error + "\n\n可到「設定」確認歌單資料夾。"); return false; }
+  settings.csvFile = name; saveSettings();
+  toast(`已存進「${name}」`);
+  return true;
+}
+
+// 右下角短暫提示，不擋操作
+function toast(msg) {
+  const t = Object.assign(document.createElement("div"), { className: "toast", textContent: msg });
+  document.body.append(t);
+  setTimeout(() => t.remove(), 2600);
+}
 
 // ---------- 齒輪選單 ----------
 const menuPop = $("menuPop");

@@ -29,6 +29,7 @@ description: 維護「黑膠音樂會」（D:\Personal_Git\vinyl-concert，本�
 ## 歌單資料夾
 
 - CSV 的匯入邏輯集中在 `importCsv(arrayBuffer)`（先試 UTF-8，有亂碼就改用 Big5），匯出內容由 `buildCsv()` 產生；檔案匯入、資料夾載入、下載、存到資料夾都共用它們。
+- 「目前使用中的歌單檔」記在 `settings.csvFile`：從資料夾載入或存到資料夾時更新。新增／編輯歌曲按儲存後會 `confirm` 是否存回該檔，按確定就 `saveToFolder()` 直接覆寫，不再二次確認；成功用 `toast()` 提示。
 - `csvPath()` 只接受資料夾內的 `.csv` 檔名（`path.basename(name) === name`），不要放寬，避免讀寫到資料夾外。
 - `readBody` 先收齊 Buffer 再解碼，避免中文被切在兩個區塊之間；上限 8 MB。
 
