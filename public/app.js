@@ -3,7 +3,7 @@
 
 const $ = (id) => document.getElementById(id);
 const FIELDS = ["title", "youtube", "composer", "lyricist", "singer", "year", "background", "intro"];
-const CSV_HEADERS = ["歌名", "YouTube連結", "作曲", "作詞", "演唱者", "年份", "背景", "簡介稿"];
+const CSV_HEADERS = ["歌名", "YouTube連結", "作曲", "作詞", "演唱者", "年份", "背景", "簡介稿", "播放"];
 const HEADER_ALIASES = {
   title: ["歌名", "title", "歌曲", "song"],
   youtube: ["youtube連結", "youtube", "連結", "url", "link"],
@@ -51,6 +51,10 @@ function introScript(s) {
 // ---------- 清單 ----------
 let currentId = null;
 
+// 有勾選的歌才會被自動播放（上一首／下一首／循環／隨機）
+const isOn = (s) => s.enabled !== false;
+const firstOn = () => songs.find(isOn)?.id;
+
 function renderList() {
   const q = $("search").value.trim().toLowerCase();
   const ol = $("songList");
@@ -58,10 +62,14 @@ function renderList() {
   const shown = songs.filter((s) => !q || [s.title, s.singer, s.composer, s.lyricist].join(" ").toLowerCase().includes(q));
   for (const s of shown) {
     const li = document.createElement("li");
-    li.className = s.id === currentId ? "current" : "";
-    li.innerHTML = `<div><div class="t"></div><div class="s"></div></div>
+    li.className = (s.id === currentId ? "current " : "") + (isOn(s) ? "" : "off");
+    li.innerHTML = `<input type="checkbox" class="pick" title="勾選＝要播放"><div><div class="t"></div><div class="s"></div></div>
       <div class="ops"><button data-op="up" title="上移">↑</button><button data-op="down" title="下移">↓</button>
       <button data-op="edit" title="編輯">✎</button><button data-op="del" title="刪除">✕</button></div>`;
+    const pick = li.querySelector(".pick");
+    pick.checked = isOn(s);
+    pick.addEventListener("click", (e) => e.stopPropagation());
+    pick.addEventListener("change", () => { s.enabled = pick.checked; saveSongs(); });
     li.querySelector(".t").textContent = s.title;
     li.querySelector(".s").textContent = [s.singer, s.year].filter(Boolean).join(" · ") || "—";
     li.addEventListener("click", (e) => {
@@ -76,9 +84,16 @@ function renderList() {
     });
     ol.appendChild(li);
   }
-  $("count").textContent = `${songs.length} 首`;
+  const on = songs.filter(isOn).length;
+  $("count").textContent = on === songs.length ? `${songs.length} 首` : `播放 ${on} / ${songs.length} 首`;
+  $("checkAll").checked = songs.length > 0 && on === songs.length;
+  $("checkAll").indeterminate = on > 0 && on < songs.length;
   $("emptyHint").hidden = songs.length > 0;
 }
+$("checkAll").addEventListener("change", () => {
+  for (const s of songs) s.enabled = $("checkAll").checked;
+  saveSongs();
+});
 $("search").addEventListener("input", renderList);
 
 // ---------- 編輯 ----------
@@ -365,8 +380,9 @@ function updateCountdown() {
 // 歌曲播放時先把下一首的語音準備好，換歌時不用等
 function prefetchNext() {
   if (!settings.intro || !settings.speak || settings.engine !== "gemini") return;
-  if (settings.loop === "shuffle" && songs.length > 1) {
-    do { shuffleNext = songs[Math.floor(Math.random() * songs.length)].id; } while (shuffleNext === currentId);
+  const pool = songs.filter(isOn);
+  if (settings.loop === "shuffle" && pool.length > 1) {
+    do { shuffleNext = pool[Math.floor(Math.random() * pool.length)].id; } while (shuffleNext === currentId);
   }
   const s = songs.find((x) => x.id === (settings.loop === "shuffle" ? shuffleNext : nextId(1)));
   if (s && s.id !== currentId) fetchTts(introScript(s)).catch(() => {});
@@ -382,19 +398,27 @@ function startVideo() {
 }
 
 function nextId(step = 1) {
-  if (!songs.length) return null;
-  if (settings.loop === "shuffle" && songs.length > 1) {
-    if (step > 0 && shuffleNext && shuffleNext !== currentId && songs.some((s) => s.id === shuffleNext)) {
+  const pool = songs.filter(isOn);
+  if (!pool.length) return null;
+  if (settings.loop === "shuffle" && pool.length > 1) {
+    if (step > 0 && shuffleNext && shuffleNext !== currentId && pool.some((s) => s.id === shuffleNext)) {
       const id = shuffleNext; shuffleNext = null; return id;
     }
-    let pick; do { pick = songs[Math.floor(Math.random() * songs.length)]; } while (pick.id === currentId);
+    let pick; do { pick = pool[Math.floor(Math.random() * pool.length)]; } while (pick.id === currentId);
     return pick.id;
   }
+  // 依清單順序往前／往後找下一首有勾選的歌
+  const n = songs.length;
   const i = songs.findIndex((s) => s.id === currentId);
-  let j = i + step;
-  if (j >= songs.length) j = settings.loop === "none" && step > 0 ? -1 : 0;
-  if (j < 0) j = step < 0 ? songs.length - 1 : -1;
-  return j >= 0 ? songs[j].id : null;
+  for (let k = 1; k <= n; k++) {
+    let j = i + step * k;
+    if (j >= n || j < 0) {
+      if (settings.loop === "none" && step > 0) return null;
+      j = ((j % n) + n) % n;
+    }
+    if (isOn(songs[j])) return songs[j].id;
+  }
+  return null;
 }
 
 function onSongEnd(failed = false) {
@@ -405,7 +429,7 @@ function onSongEnd(failed = false) {
 }
 
 $("btnPlay").onclick = () => {
-  if (phase === "idle") return playSong(currentId || songs[0]?.id);
+  if (phase === "idle") return playSong(currentId || firstOn());
   if (phase === "intro") {
     if (introMode === "timer") clearInterval(introTimer); else pauseNarration();
     setPhase("introPaused");
@@ -416,7 +440,7 @@ $("btnPlay").onclick = () => {
   else if (phase === "playing") player.pauseVideo();
   else if (phase === "paused") player.playVideo();
 };
-$("btnNext").onclick = () => { const id = nextId(1) ?? songs[0]?.id; if (id) playSong(id); };
+$("btnNext").onclick = () => { const id = nextId(1) ?? firstOn(); if (id) playSong(id); };
 $("btnPrev").onclick = () => { const id = nextId(-1); if (id) playSong(id); };
 $("btnSkip").onclick = () => { stopIntro(); startVideo(); };
 
@@ -483,7 +507,7 @@ function parseCsv(text) {
 
 $("btnExport").onclick = () => {
   if (!songs.length) return alert("清單是空的。");
-  const lines = [CSV_HEADERS.join(","), ...songs.map((s) => FIELDS.map((f) => csvEscape(s[f])).join(","))];
+  const lines = [CSV_HEADERS.join(","), ...songs.map((s) => [...FIELDS.map((f) => csvEscape(s[f])), isOn(s) ? "是" : "否"].join(","))];
   const blob = new Blob(["﻿" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" }); // BOM 讓 Excel 正確顯示中文
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
@@ -504,10 +528,12 @@ $("fileCsv").onchange = async () => {
   const header = rows[0].map((h) => h.trim().toLowerCase().replace(/\s/g, ""));
   const col = {};
   for (const f of FIELDS) col[f] = header.findIndex((h) => HEADER_ALIASES[f].includes(h));
+  const playCol = header.findIndex((h) => ["播放", "勾選", "enabled", "play"].includes(h));
   if (col.title < 0 || col.youtube < 0) return alert("CSV 第一列需要有「歌名」和「YouTube連結」欄位。");
   const imported = rows.slice(1).map((r) => {
     const s = { id: newId() };
     for (const f of FIELDS) s[f] = col[f] >= 0 ? (r[col[f]] ?? "").trim() : "";
+    if (playCol >= 0) s.enabled = !/^(否|不|0|false|no|n|x)$/i.test((r[playCol] ?? "").trim());
     return s;
   }).filter((s) => s.title && videoId(s.youtube));
   const skipped = rows.length - 1 - imported.length;
@@ -537,6 +563,65 @@ document.addEventListener("fullscreenchange", () => {
   $("btnFull").textContent = document.fullscreenElement ? "離開全螢幕" : "全螢幕";
 });
 
+// ---------- 客廳裡的棋局（圍棋、象棋，純裝飾） ----------
+function drawBoards() {
+  const NS = "http://www.w3.org/2000/svg";
+  const el = (tag, attrs, parent) => {
+    const e = document.createElementNS(NS, tag);
+    for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+    parent.appendChild(e);
+    return e;
+  };
+
+  // 圍棋：19 路，中盤局面
+  const go = $("goSvg");
+  go.innerHTML = `<defs>
+    <linearGradient id="goWood" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e2b46a"/><stop offset=".5" stop-color="#d6a258"/><stop offset="1" stop-color="#c08944"/></linearGradient>
+    <radialGradient id="stB" cx=".35" cy=".3" r=".7"><stop offset="0" stop-color="#6a6a6a"/><stop offset=".5" stop-color="#1c1c1c"/><stop offset="1" stop-color="#000"/></radialGradient>
+    <radialGradient id="stW" cx=".35" cy=".3" r=".75"><stop offset="0" stop-color="#fff"/><stop offset=".7" stop-color="#e8e4da"/><stop offset="1" stop-color="#b8b2a4"/></radialGradient></defs>`;
+  el("rect", { width: 200, height: 200, fill: "url(#goWood)" }, go);
+  for (let i = 0; i < 19; i++) {
+    const v = 10 + i * 10;
+    el("line", { x1: 10, y1: v, x2: 190, y2: v, stroke: "#3a2410", "stroke-width": .7 }, go);
+    el("line", { x1: v, y1: 10, x2: v, y2: 190, stroke: "#3a2410", "stroke-width": .7 }, go);
+  }
+  for (const x of [4, 10, 16]) for (const y of [4, 10, 16]) el("circle", { cx: x * 10, cy: y * 10, r: 1.6, fill: "#3a2410" }, go);
+  const B = [[4,4],[16,4],[4,16],[10,10],[15,16],[3,10],[17,10],[5,15],[14,3],[6,3],[11,16],[16,12],[9,9],[13,14]];
+  const W = [[16,16],[3,15],[4,3],[17,3],[16,7],[3,7],[10,4],[12,15],[17,14],[7,16],[15,9],[9,10],[10,9],[14,15]];
+  for (const [x, y] of B) el("circle", { cx: x * 10, cy: y * 10, r: 4.7, fill: "url(#stB)" }, go);
+  for (const [x, y] of W) el("circle", { cx: x * 10, cy: y * 10, r: 4.7, fill: "url(#stW)" }, go);
+
+  // 象棋：楚河漢界，中局
+  const xq = $("xqSvg");
+  xq.innerHTML = `<defs><linearGradient id="xqWood" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ecd3a0"/><stop offset="1" stop-color="#d4b075"/></linearGradient></defs>`;
+  el("rect", { width: 100, height: 110, fill: "url(#xqWood)" }, xq);
+  const ln = (x1, y1, x2, y2) => el("line", { x1, y1, x2, y2, stroke: "#6b3f1a", "stroke-width": .6 }, xq);
+  for (let r = 0; r < 10; r++) ln(10, 10 + r * 10, 90, 10 + r * 10);
+  for (let f = 0; f < 9; f++) {
+    if (f === 0 || f === 8) ln(10 + f * 10, 10, 10 + f * 10, 100);
+    else { ln(10 + f * 10, 10, 10 + f * 10, 50); ln(10 + f * 10, 60, 10 + f * 10, 100); }
+  }
+  ln(40, 10, 60, 30); ln(60, 10, 40, 30); ln(40, 80, 60, 100); ln(60, 80, 40, 100);
+  el("rect", { x: 8.5, y: 8.5, width: 83, height: 93, fill: "none", stroke: "#6b3f1a", "stroke-width": 1 }, xq);
+  const river = (txt, x) => { const t = el("text", { x, y: 57.2, "font-size": 6, fill: "#6b3f1a", "text-anchor": "middle", "font-family": "Noto Serif TC, serif", "font-weight": 700 }, xq); t.textContent = txt; };
+  river("楚 河", 30); river("漢 界", 70);
+  const piece = (ch, f, r, red) => {
+    const cx = 10 + f * 10, cy = 10 + r * 10;
+    el("circle", { cx, cy: cy + .6, r: 4.5, fill: "#00000040" }, xq);
+    el("circle", { cx, cy, r: 4.5, fill: "#f4e2bd", stroke: "#8a5a2b", "stroke-width": .5 }, xq);
+    el("circle", { cx, cy, r: 3.6, fill: "none", stroke: red ? "#b3261e" : "#222", "stroke-width": .35 }, xq);
+    const t = el("text", { x: cx, y: cy + 1.9, "font-size": 5.2, fill: red ? "#b3261e" : "#1a1a1a", "text-anchor": "middle", "font-family": "Noto Serif TC, serif", "font-weight": 900 }, xq);
+    t.textContent = ch;
+  };
+  const black = [["將",4,0],["士",3,0],["士",4,1],["象",2,0],["象",8,2],["車",0,0],["車",7,3],["馬",2,2],["馬",6,2],["砲",1,4],["砲",7,5],
+                 ["卒",0,3],["卒",2,4],["卒",4,3],["卒",6,3],["卒",8,3]];
+  const red = [["帥",4,9],["仕",3,9],["仕",5,9],["相",2,9],["相",6,9],["俥",0,7],["俥",8,9],["傌",2,7],["傌",6,7],["炮",1,7],["炮",4,7],
+               ["兵",0,6],["兵",2,6],["兵",4,5],["兵",6,6],["兵",8,6]];
+  for (const [c, f, r] of black) piece(c, f, r, false);
+  for (const [c, f, r] of red) piece(c, f, r, true);
+}
+
 // ---------- 啟動 ----------
+drawBoards();
 setPhase("idle");
 renderList();

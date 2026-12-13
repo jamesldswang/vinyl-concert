@@ -180,6 +180,15 @@ button.primary:hover { background: #5a3e29; }
 .stage.playing .woofer { animation: thump .47s ease-in-out infinite; }
 @keyframes thump { 0%, 100% { opacity: 0; transform: translate(-50%, -50%) scale(.96); } 50% { opacity: .9; transform: translate(-50%, -50%) scale(1.04); } }
 
+/* 棋局：3D 透視擺在地毯與沙發上 */
+.board { transform-style: preserve-3d; filter: sepia(.12) saturate(.92) brightness(.9); }
+.board .top { position: absolute; inset: 0; width: 100%; height: 100%; display: block; box-shadow: 0 0 16px 5px #00000080; }
+.board .edge { position: absolute; left: 0; right: 0; top: 100%; transform-origin: top; transform: rotateX(-90deg); }
+.goban { left: 38.6%; top: 92.4%; width: 13%; aspect-ratio: 1; transform: translate(-50%, -50%) perspective(800px) rotateX(62deg) rotateZ(-7deg); }
+.goban .edge { height: 16%; background: linear-gradient(#b87c3e, #7a4a1e); }
+.xq { left: 74.6%; top: 66.8%; width: 8.6%; aspect-ratio: 100 / 110; transform: translate(-50%, -50%) perspective(800px) rotateX(64deg) rotateZ(8deg); }
+.xq .edge { height: 3.5%; background: #9a6a34; }
+
 /* 茶杯熱氣 */
 .steam { width: 3%; height: 9%; overflow: visible; }
 .steam.s1 { left: 58.34%; top: 68.4%; }
@@ -227,15 +236,19 @@ button.primary:hover { background: #5a3e29; }
 }
 .list-title::before, .list-title::after { content: ""; flex: 1; height: 1.5px; background: var(--ink); }
 .list-head { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; }
-.list-head input { flex: 1; min-width: 0; background: #fffaf0; border: 1px solid #b89f7a; border-radius: 4px; padding: 6px 10px; }
+.list-head .all { display: flex; align-items: center; gap: 5px; font-size: 13px; color: var(--ink-soft); white-space: nowrap; cursor: pointer; padding-left: 4px; }
+.list-head input[type=search] { flex: 1; min-width: 0; background: #fffaf0; border: 1px solid #b89f7a; border-radius: 4px; padding: 6px 10px; }
 #count { color: var(--ink-soft); font-size: 13px; white-space: nowrap; }
 #songList { list-style: none; padding: 0; margin: 0; counter-reset: track; }
 #songList li {
-  counter-increment: track; display: grid; grid-template-columns: 30px 1fr auto; gap: 4px; align-items: center;
+  counter-increment: track; display: grid; grid-template-columns: 26px 20px 1fr auto; gap: 4px; align-items: center;
   padding: 9px 6px; cursor: pointer; border-bottom: 1px dashed #c7b18c;
 }
 #songList li::before { content: counter(track, decimal-leading-zero); font-family: "Playfair Display", Georgia, serif; color: var(--ink-soft); font-size: 14px; }
 #songList li:hover { background: #efe1c4; }
+#songList li.off .t, #songList li.off .s, #songList li.off::before { opacity: .45; }
+#songList li.off .t { text-decoration: line-through; text-decoration-color: #7a5f4780; }
+#songList .pick, #checkAll { width: 16px; height: 16px; margin: 0; accent-color: var(--label); cursor: pointer; }
 #songList li.current { background: #ead6b0; }
 #songList li.current::before { content: "♪"; color: var(--label); font-size: 18px; }
 #songList .t { font-family: var(--serif); font-weight: 700; font-size: 16px; }
