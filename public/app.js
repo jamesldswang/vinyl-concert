@@ -308,6 +308,7 @@ function showInfo(s) {
 
 function setPhase(p) {
   phase = p;
+  $("btnPlay").classList.remove("nudge");
   const label = { idle: "尚未播放", intro: "🎙 歌曲簡介", introPaused: "⏸ 簡介暫停", playing: "♪ 播放中", paused: "⏸ 暫停" }[p];
   $("phase").textContent = label;
   $("btnPlay").textContent = p === "playing" || p === "intro" ? "⏸" : "▶";
@@ -397,6 +398,23 @@ function startVideo() {
   setPhase("playing");
   if (playerReady) player.loadVideoById(vid); else pendingVideo = vid;
   prefetchNext();
+  watchAutoplay(vid);
+}
+
+// 簡介念完後是程式自動開始播歌，瀏覽器有時會擋下（畫面寫播放中，影片卻沒動）。
+// 6 秒後檢查一次：沒在播就明確提示，按 ▶ 即可開始（按鍵是使用者操作，瀏覽器會放行）
+let autoplayTimer = null;
+function watchAutoplay(vid) {
+  clearTimeout(autoplayTimer);
+  autoplayTimer = setTimeout(() => {
+    if (phase !== "playing" || !playerReady) return;
+    const st = player.getPlayerState?.();
+    if (st === YT.PlayerState.PLAYING || st === YT.PlayerState.BUFFERING) return;
+    if (player.getVideoData?.().video_id !== vid) player.cueVideoById(vid);
+    setPhase("paused");
+    $("phase").textContent = "⏸ 瀏覽器擋下自動播放，請按 ▶ 開始";
+    $("btnPlay").classList.add("nudge");
+  }, 6000);
 }
 
 function nextId(step = 1) {
@@ -440,7 +458,7 @@ $("btnPlay").onclick = () => {
     setPhase("intro");
   }
   else if (phase === "playing") player.pauseVideo();
-  else if (phase === "paused") player.playVideo();
+  else if (phase === "paused") { player.unMute?.(); player.playVideo(); }
 };
 $("btnNext").onclick = () => { const id = nextId(1) ?? firstOn(); if (id) playSong(id); };
 $("btnPrev").onclick = () => { const id = nextId(-1); if (id) playSong(id); };

@@ -33,6 +33,11 @@ description: 維護「黑膠音樂會」（D:\Personal_Git\vinyl-concert，本�
 - `csvPath()` 只接受資料夾內的 `.csv` 檔名（`path.basename(name) === name`），不要放寬，避免讀寫到資料夾外。
 - `readBody` 先收齊 Buffer 再解碼，避免中文被切在兩個區塊之間；上限 8 MB。
 
+## 播放注意事項
+
+- 簡介念完後由程式自動 `loadVideoById`，瀏覽器可能擋下自動播放（影片狀態停在 -1 未開始，畫面卻寫「播放中」）。`watchAutoplay()` 在 6 秒後檢查，沒在播就切成暫停、提示「瀏覽器擋下自動播放，請按 ▶ 開始」並讓 ▶ 閃爍；按 ▶ 會 `unMute()` + `playVideo()`。
+- 測試播放可用 Chrome DevTools Protocol（無頭 Chrome `--remote-debugging-port`），讀 `phase`、`player.getPlayerState()`、`player.getCurrentTime()`；加 `--autoplay-policy=document-user-activation-required` 並用程式呼叫 `playSong()` 可重現被擋的情況。
+
 ## 語音朗讀注意事項
 
 - Gemini TTS 的風格指示和稿子是串成同一段文字送出的（`TTS_STYLE + text`）。中文指示曾被模型當成稿子念出來，所以 `TTS_STYLE` 用英文，並以 `TRANSCRIPT:` 標出稿子。改動時要維持這個格式。
