@@ -297,6 +297,7 @@ function setPhase(p) {
   $("btnPlay").textContent = p === "playing" || p === "intro" ? "⏸" : "▶";
   $("record").className = "record" + (p === "playing" ? " spin" : p === "intro" ? " slow" : "");
   $("tonearm").classList.toggle("on", p === "playing" || p === "paused");
+  document.querySelector(".stage").classList.toggle("playing", p === "playing");
   $("btnSkip").disabled = !(p === "intro" || p === "introPaused");
 }
 

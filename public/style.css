@@ -70,10 +70,16 @@ main { display: grid; grid-template-columns: 1fr 360px; gap: 22px; margin-top: 1
   border: 3px solid var(--ink); outline: 1px solid #f1e6d055; outline-offset: -8px;
   padding: 28px; display: grid; grid-template-columns: 320px 1fr; gap: 28px; align-items: start;
 }
-.stage::after { /* 木地板 */
-  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 10px;
-  background: repeating-linear-gradient(90deg, var(--wood2) 0 60px, #6b3d1f 60px 62px);
-}
+/* 客廳布景：音箱、沙發、茶點 */
+.scene { grid-column: 1 / -1; display: block; width: calc(100% + 56px); margin: -40px -28px -18px; height: auto; max-height: 300px; overflow: visible; pointer-events: none; }
+.scene .steam path { animation: steam 3.2s ease-in-out infinite; opacity: 0; }
+@keyframes steam { 0% { opacity: 0; transform: translateY(4px); } 30% { opacity: .55; } 100% { opacity: 0; transform: translateY(-14px); } }
+.scene .glow { animation: glow 5s ease-in-out infinite; transform-origin: 866px 90px; }
+@keyframes glow { 50% { opacity: .8; transform: scale(.96); } }
+.scene .cone { transform-box: fill-box; transform-origin: center; }
+.stage.playing .scene .cone { animation: thump .46s ease-in-out infinite; }
+@keyframes thump { 50% { transform: scale(1.06); } }
+@media (prefers-reduced-motion: reduce) { .scene * { animation: none !important; } }
 @media (max-width: 760px) { .stage { grid-template-columns: 1fr; } }
 
 /* 胡桃木唱盤 */
@@ -137,9 +143,10 @@ main { display: grid; grid-template-columns: 1fr 360px; gap: 22px; margin-top: 1
 .video-wrap iframe { width: 100%; height: 100%; border: 0; display: block; }
 
 /* 控制列：黃銅面板 */
-.controls {
+.controls { /* 延續木地板的深色木頭控制台 */
   grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
-  border-top: 1px solid #f1e6d040; padding-top: 18px; margin-bottom: 6px;
+  margin: 0 -28px -28px; padding: 16px 28px 18px;
+  background: linear-gradient(#3a2112, #2a170b); border-top: 3px solid #1e1007;
 }
 .controls button { background: linear-gradient(#d9b67a, #a9824a); border-color: #6b4c22; color: #2c1d0f; }
 .controls button:hover { background: linear-gradient(#e6c58a, #b98f52); }
