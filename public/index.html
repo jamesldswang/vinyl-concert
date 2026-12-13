@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>黑膠音樂會</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>黑膠音樂會</h1>
+  <div class="actions">
+    <button id="btnAdd" class="primary">＋ 新增歌曲</button>
+    <button id="btnImport">匯入 CSV</button>
+    <button id="btnExport">匯出 CSV</button>
+    <button id="btnSettings">設定</button>
+    <input type="file" id="fileCsv" accept=".csv,text/csv" hidden>
+  </div>
+</header>
+
+<main>
+  <section class="stage">
+    <div class="turntable">
+      <div class="record" id="record">
+        <div class="label"><span id="labelText">—</span></div>
+      </div>
+      <div class="tonearm" id="tonearm"></div>
+    </div>
+
+    <div class="now">
+      <div class="phase" id="phase">尚未播放</div>
+      <h2 id="nowTitle">從右側清單選一首歌</h2>
+      <dl class="credits">
+        <dt>作曲</dt><dd id="nowComposer">—</dd>
+        <dt>作詞</dt><dd id="nowLyricist">—</dd>
+        <dt>演唱</dt><dd id="nowSinger">—</dd>
+        <dt>年份</dt><dd id="nowYear">—</dd>
+      </dl>
+      <div class="intro" id="introBox" hidden>
+        <div class="countdown"><div class="bar" id="introBar"></div><span id="introSec">60</span> 秒後開始播放</div>
+        <p id="introText"></p>
+      </div>
+      <p class="bg" id="nowBg"></p>
+    </div>
+
+    <div class="video-wrap" id="videoWrap"><div id="player"></div></div>
+
+    <div class="controls">
+      <button id="btnPrev" title="上一首">⏮</button>
+      <button id="btnPlay" class="primary big" title="播放 / 暫停">▶</button>
+      <button id="btnNext" title="下一首">⏭</button>
+      <button id="btnSkip">跳過簡介</button>
+      <label>循環
+        <select id="loopMode">
+          <option value="none">不循環</option>
+          <option value="one">單曲循環</option>
+          <option value="all">清單循環</option>
+          <option value="shuffle">隨機播放</option>
+        </select>
+      </label>
+      <label><input type="checkbox" id="optIntro" checked> 播放前簡介</label>
+      <label><input type="checkbox" id="optSpeak" checked> 語音朗讀</label>
+      <label><input type="checkbox" id="optVideo"> 顯示影片</label>
+    </div>
+  </section>
+
+  <aside class="list">
+    <div class="list-head">
+      <input type="search" id="search" placeholder="搜尋歌名、演唱者…">
+      <span id="count"></span>
+    </div>
+    <ol id="songList"></ol>
+    <p class="empty" id="emptyHint">還沒有歌曲。按「＋ 新增歌曲」或匯入 CSV。</p>
+  </aside>
+</main>
+
+<dialog id="dlgSong">
+  <form method="dialog" id="songForm">
+    <h3 id="dlgTitle">新增歌曲</h3>
+    <label>歌名 *<input name="title" required></label>
+    <label>YouTube 連結 *<input name="youtube" required placeholder="https://www.youtube.com/watch?v=…"></label>
+    <div class="row">
+      <label>作曲<input name="composer"></label>
+      <label>作詞<input name="lyricist"></label>
+    </div>
+    <div class="row">
+      <label>演唱者<input name="singer"></label>
+      <label>年份<input name="year"></label>
+    </div>
+    <label>背景<textarea name="background" rows="3"></textarea></label>
+    <label>簡介朗讀稿（約一分鐘，留空則用上面欄位自動組成）<textarea name="intro" rows="6"></textarea></label>
+    <p class="hint" id="aiHint"></p>
+    <div class="dlg-actions">
+      <button type="button" id="btnAI">✨ AI 產生簡介</button>
+      <button type="button" id="btnPreview">試聽朗讀</button>
+      <span class="spacer"></span>
+      <button value="cancel" formnovalidate>取消</button>
+      <button value="save" class="primary">儲存</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dlgSettings">
+  <form method="dialog">
+    <h3>設定</h3>
+    <label>簡介長度（秒）<input type="number" id="setSeconds" min="10" max="180" value="60"></label>
+    <label>朗讀語速<input type="range" id="setRate" min="0.6" max="1.4" step="0.05" value="1"></label>
+    <label>朗讀聲音<select id="setVoice"></select></label>
+    <label>Claude API 金鑰（AI 產生簡介用，只存在本機 config.json）
+      <input type="password" id="setKey" placeholder="sk-ant-…（留空表示不變更）">
+    </label>
+    <p class="hint" id="keyStatus"></p>
+    <div class="dlg-actions">
+      <button type="button" id="btnClearKey">清除金鑰</button>
+      <span class="spacer"></span>
+      <button value="ok" class="primary">完成</button>
+    </div>
+  </form>
+</dialog>
+
+<script src="https://www.youtube.com/iframe_api"></script>
+<script src="app.js"></script>
+</body>
+</html>
