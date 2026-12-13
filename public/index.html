@@ -12,176 +12,67 @@
 <body>
 <div class="frame">
 <span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span>
-<header>
-  <h1>黑膠音樂會</h1>
-  <div class="sub"><span>VINYL CONCERT</span></div>
-  <div class="tagline"><span>♪ 時光迴響・溫暖聆聽 ♪</span></div>
-  <div class="actions">
-    <button id="btnAdd" class="primary">＋ 新增歌曲</button>
-    <button id="btnImport">匯入 CSV</button>
-    <button id="btnExport">匯出 CSV</button>
-    <button id="btnSettings">設定</button>
-    <input type="file" id="fileCsv" accept=".csv,text/csv" hidden>
-  </div>
-</header>
 
 <main>
-  <section class="stage">
-    <div class="turntable">
-      <div class="record" id="record">
-        <div class="label"><span id="labelText">—</span></div>
+  <section class="stage" id="stage">
+    <!-- 標題與齒輪選單 -->
+    <header class="stage-head">
+      <h1>黑膠音樂會</h1>
+      <div class="sub"><span>VINYL CONCERT</span></div>
+      <div class="tagline"><span>♪ 時光迴響・溫暖聆聽 ♪</span></div>
+      <div class="menu">
+        <button id="btnMenu" class="gear" title="選單" aria-haspopup="true" aria-expanded="false">⚙</button>
+        <div class="menu-pop" id="menuPop" hidden>
+          <button id="btnAdd">＋ 新增歌曲</button>
+          <button id="btnImport">匯入 CSV</button>
+          <button id="btnExport">匯出 CSV</button>
+          <button id="btnFull">全螢幕</button>
+          <hr>
+          <button id="btnSettings">設定</button>
+        </div>
+        <input type="file" id="fileCsv" accept=".csv,text/csv" hidden>
       </div>
-      <div class="tonearm" id="tonearm"></div>
+    </header>
+
+    <!-- 正在播放 -->
+    <div class="now-area">
+      <div class="now">
+        <div class="now-line">
+          <span class="phase" id="phase">尚未播放</span>
+          <h2 id="nowTitle">從右側曲目選一首歌</h2>
+        </div>
+        <dl class="credits">
+          <div><dt>作曲</dt><dd id="nowComposer">—</dd></div>
+          <div><dt>作詞</dt><dd id="nowLyricist">—</dd></div>
+          <div><dt>演唱</dt><dd id="nowSinger">—</dd></div>
+          <div><dt>年份</dt><dd id="nowYear">—</dd></div>
+        </dl>
+        <div class="intro" id="introBox" hidden>
+          <div class="countdown"><div class="bar" id="introBar"></div><span id="introStatus"></span></div>
+          <p id="introText"></p>
+        </div>
+        <p class="bg" id="nowBg"></p>
+      </div>
+      <div class="video-wrap" id="videoWrap"><div id="player"></div></div>
     </div>
 
-    <div class="now">
-      <div class="phase" id="phase">尚未播放</div>
-      <h2 id="nowTitle">從右側清單選一首歌</h2>
-      <dl class="credits">
-        <dt>作曲</dt><dd id="nowComposer">—</dd>
-        <dt>作詞</dt><dd id="nowLyricist">—</dd>
-        <dt>演唱</dt><dd id="nowSinger">—</dd>
-        <dt>年份</dt><dd id="nowYear">—</dd>
-      </dl>
-      <div class="intro" id="introBox" hidden>
-        <div class="countdown"><div class="bar" id="introBar"></div><span id="introStatus"></span></div>
-        <p id="introText"></p>
+    <!-- 客廳場景（插畫＋動態效果） -->
+    <div class="room" aria-hidden="true">
+      <div class="room-img">
+        <div class="fx lampglow"></div>
+        <div class="fx tube t1"></div><div class="fx tube t2"></div>
+        <div class="fx disc"><div class="disc-label"></div></div>
+        <div class="fx woofer"></div>
+        <svg class="fx steam s1" viewBox="0 0 50 90"><path d="M20 88q-8-12 0-24t0-24t0-24"/><path d="M32 86q-8-12 0-24t0-24"/></svg>
+        <svg class="fx steam s2" viewBox="0 0 50 90"><path d="M20 88q-8-12 0-24t0-24t0-24"/><path d="M32 86q-8-12 0-24t0-24"/></svg>
+        <div class="fx dust"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
       </div>
-      <p class="bg" id="nowBg"></p>
     </div>
 
-    <div class="video-wrap" id="videoWrap"><div id="player"></div></div>
-    <svg class="scene" viewBox="0 0 1000 300" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
-      <defs>
-        <radialGradient id="gGlow"><stop offset="0" stop-color="#ffd28a" stop-opacity=".55"/><stop offset="1" stop-color="#ffd28a" stop-opacity="0"/></radialGradient>
-        <linearGradient id="gWood" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9c6239"/><stop offset="1" stop-color="#5c3418"/></linearGradient>
-        <linearGradient id="gLeather" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6b4029"/><stop offset="1" stop-color="#3e2416"/></linearGradient>
-        <linearGradient id="gFloor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6e3f1f"/><stop offset="1" stop-color="#4a2913"/></linearGradient>
-        <pattern id="pGrille" width="5" height="5" patternUnits="userSpaceOnUse"><rect width="5" height="5" fill="#b8966a"/><circle cx="2.5" cy="2.5" r=".9" fill="#8c6c45"/></pattern>
-        <pattern id="pPlank" width="90" height="50" patternUnits="userSpaceOnUse"><rect width="90" height="50" fill="url(#gFloor)"/><path d="M0 0.5H90M89.5 0V50" stroke="#3a200e" stroke-width="1"/></pattern>
-      </defs>
-
-      <!-- 地板 -->
-      <rect x="0" y="250" width="1000" height="50" fill="url(#pPlank)"/>
-      <rect x="0" y="248" width="1000" height="4" fill="#3a200e"/>
-
-      <!-- 落地燈光暈 -->
-      <circle class="glow" cx="866" cy="90" r="120" fill="url(#gGlow)"/>
-
-      <!-- 龜背芋盆栽 -->
-      <g>
-        <path d="M60 200 C55 160 40 140 30 120 M62 200 C65 150 75 130 92 112 M58 200 C58 170 60 140 58 100" stroke="#3d5f34" stroke-width="3" fill="none"/>
-        <ellipse cx="30" cy="115" rx="20" ry="30" transform="rotate(-35 30 115)" fill="#4a7a42"/>
-        <ellipse cx="94" cy="108" rx="22" ry="30" transform="rotate(40 94 108)" fill="#5a8a4a"/>
-        <ellipse cx="58" cy="92" rx="18" ry="28" fill="#3f6b3a"/>
-        <ellipse cx="38" cy="160" rx="16" ry="24" transform="rotate(-60 38 160)" fill="#5a8a4a"/>
-        <path d="M30 105l8 6M30 120l9 3M94 100l-8 6M94 115l-9 2M58 85v20" stroke="#2f4f2a" stroke-width="2"/>
-        <rect x="34" y="196" width="56" height="9" rx="2" fill="#a2552c"/>
-        <path d="M38 205h48l-6 45h-36z" fill="#b5653a"/>
-      </g>
-
-      <!-- 左音箱 -->
-      <g>
-        <rect x="104" y="106" width="92" height="144" rx="6" fill="url(#gWood)"/>
-        <rect x="112" y="114" width="76" height="128" rx="4" fill="url(#pGrille)"/>
-        <circle cx="150" cy="146" r="11" fill="#3b2b1f"/>
-        <g class="cone"><circle cx="150" cy="204" r="29" fill="#3b2b1f"/><circle cx="150" cy="204" r="19" fill="#2a1d14"/><circle cx="150" cy="204" r="7" fill="#4a3627"/></g>
-      </g>
-
-      <!-- 唱片箱 -->
-      <g>
-        <rect x="222" y="178" width="8" height="44" rx="1" fill="#c8642e" transform="rotate(-6 226 200)"/>
-        <rect x="232" y="174" width="8" height="48" rx="1" fill="#e9d6ae"/>
-        <rect x="242" y="180" width="8" height="42" rx="1" fill="#3f5a4a"/>
-        <rect x="252" y="176" width="8" height="46" rx="1" fill="#2b2b2b"/>
-        <rect x="262" y="181" width="8" height="41" rx="1" fill="#a33a24"/>
-        <rect x="272" y="177" width="8" height="45" rx="1" fill="#d9b67a"/>
-        <rect x="282" y="183" width="8" height="39" rx="1" fill="#5a7a8a" transform="rotate(6 286 200)"/>
-        <rect x="214" y="200" width="88" height="50" rx="3" fill="url(#gWood)"/>
-        <rect x="246" y="210" width="24" height="6" rx="3" fill="#3a200e"/>
-      </g>
-
-      <!-- 地毯 -->
-      <path d="M350 258H870L920 298H300Z" fill="#9c3f26"/>
-      <path d="M362 264H862L898 292H322Z" fill="none" stroke="#e2b578" stroke-width="2.5" stroke-dasharray="10 5"/>
-      <path d="M300 298h620" stroke="#e2b578" stroke-width="3" stroke-dasharray="2 4"/>
-
-      <!-- 地上的唱片 -->
-      <g transform="rotate(-10 345 268)">
-        <rect x="318" y="244" width="46" height="46" fill="#efe0c2"/>
-        <circle cx="341" cy="267" r="9" fill="none" stroke="#b39a74" stroke-width="2"/>
-      </g>
-      <circle cx="372" cy="276" r="20" fill="#151515"/><circle cx="372" cy="276" r="14" fill="none" stroke="#2c2c2c"/><circle cx="372" cy="276" r="6" fill="#c8642e"/>
-
-      <!-- 沙發 -->
-      <g>
-        <rect x="632" y="138" width="226" height="80" rx="24" fill="url(#gLeather)"/>
-        <g fill="#2e1a0f"><circle cx="662" cy="158" r="2.2"/><circle cx="694" cy="158" r="2.2"/><circle cx="726" cy="158" r="2.2"/><circle cx="758" cy="158" r="2.2"/><circle cx="790" cy="158" r="2.2"/><circle cx="822" cy="158" r="2.2"/>
-          <circle cx="678" cy="180" r="2.2"/><circle cx="710" cy="180" r="2.2"/><circle cx="742" cy="180" r="2.2"/><circle cx="774" cy="180" r="2.2"/><circle cx="806" cy="180" r="2.2"/><circle cx="838" cy="180" r="2.2"/></g>
-        <rect x="660" y="160" width="58" height="46" rx="12" fill="#8a7a62" transform="rotate(-10 689 183)"/>
-        <rect x="770" y="162" width="56" height="44" rx="12" fill="#3f5a4a" transform="rotate(8 798 184)"/>
-        <rect x="640" y="200" width="212" height="40" rx="10" fill="#5c3622"/>
-        <path d="M746 202v36" stroke="#3e2416" stroke-width="2"/>
-        <rect x="612" y="172" width="40" height="80" rx="18" fill="url(#gLeather)"/>
-        <rect x="840" y="172" width="40" height="80" rx="18" fill="url(#gLeather)"/>
-        <path d="M842 176l36-4 6 78-34 6z" fill="#c8642e"/>
-        <path d="M845 192l9-5 9 5 9-5 9 5M846 212l9-5 9 5 9-5 9 5M848 232l9-5 9 5 9-5 9 5" stroke="#e9b26a" stroke-width="2.5" fill="none"/>
-        <path d="M852 256v8M860 256v9M868 255v8M876 254v8" stroke="#e9b26a" stroke-width="2"/>
-        <rect x="622" y="240" width="250" height="12" rx="4" fill="#3e2416"/>
-        <rect x="630" y="250" width="8" height="10" fill="#2b190e"/><rect x="856" y="250" width="8" height="10" fill="#2b190e"/>
-      </g>
-
-      <!-- 茶几與茶點 -->
-      <g>
-        <rect x="470" y="212" width="220" height="11" rx="3" fill="#8a5430"/>
-        <rect x="478" y="223" width="204" height="6" fill="#5c3418"/>
-        <rect x="484" y="229" width="8" height="52" fill="#5c3418"/><rect x="668" y="229" width="8" height="52" fill="#5c3418"/>
-        <rect x="484" y="258" width="192" height="5" fill="#6e3f1f"/>
-        <rect x="520" y="250" width="40" height="8" fill="#3f5a4a"/><rect x="524" y="244" width="34" height="6" fill="#c9a063"/>
-        <!-- 茶壺 -->
-        <path d="M492 190q-14 6 -2 18" stroke="#efe4cf" stroke-width="4" fill="none"/>
-        <path d="M534 196q14-4 20-20l-4-1q-6 12-18 14z" fill="#efe4cf"/>
-        <ellipse cx="513" cy="196" rx="23" ry="16" fill="#f3ead8"/>
-        <ellipse cx="513" cy="181" rx="11" ry="4" fill="#e3d4b5"/><circle cx="513" cy="176" r="3.5" fill="#e3d4b5"/>
-        <circle cx="508" cy="197" r="4" fill="#c8642e"/><circle cx="517" cy="200" r="3" fill="#d9a35a"/><path d="M505 203l4-3 3 4" stroke="#5a8a4a" stroke-width="1.5" fill="none"/>
-        <!-- 茶杯 -->
-        <ellipse cx="572" cy="211" rx="16" ry="3.5" fill="#efe4cf"/>
-        <path d="M561 197h22q-1 13-11 13t-11-13z" fill="#f3ead8"/><ellipse cx="572" cy="197.5" rx="11" ry="2.4" fill="#8a4a1e"/>
-        <path d="M583 200q7 0 5 6-2 3-6 2" stroke="#f3ead8" stroke-width="2" fill="none"/>
-        <ellipse cx="616" cy="211" rx="16" ry="3.5" fill="#efe4cf"/>
-        <path d="M605 197h22q-1 13-11 13t-11-13z" fill="#f3ead8"/><ellipse cx="616" cy="197.5" rx="11" ry="2.4" fill="#8a4a1e"/>
-        <path d="M627 200q7 0 5 6-2 3-6 2" stroke="#f3ead8" stroke-width="2" fill="none"/>
-        <g class="steam" stroke="#fff6e6" stroke-width="2" fill="none" stroke-linecap="round">
-          <path d="M569 190q-5-7 0-13t0-13"/><path d="M576 192q-5-7 0-13t0-13" style="animation-delay:-1.2s"/>
-          <path d="M613 190q-5-7 0-13t0-13" style="animation-delay:-.6s"/><path d="M620 192q-5-7 0-13t0-13" style="animation-delay:-1.8s"/>
-        </g>
-        <!-- 餅乾 -->
-        <ellipse cx="660" cy="210" rx="24" ry="4.5" fill="#efe4cf"/>
-        <circle cx="650" cy="204" r="6.5" fill="#c98a45"/><circle cx="662" cy="203" r="6.5" fill="#b8763a"/><circle cx="672" cy="205" r="6" fill="#d9a05a"/>
-        <circle cx="656" cy="198" r="5" fill="#a8652e"/>
-        <g fill="#5a3418"><circle cx="648" cy="203" r="1"/><circle cx="652" cy="206" r="1"/><circle cx="661" cy="201" r="1"/><circle cx="664" cy="205" r="1"/><circle cx="671" cy="204" r="1"/></g>
-      </g>
-
-      <!-- 落地燈 -->
-      <g>
-        <ellipse cx="898" cy="262" rx="18" ry="4" fill="#8f6c3a"/>
-        <path d="M898 262V78L866 62" stroke="#b8935a" stroke-width="4" fill="none" stroke-linecap="round"/>
-        <path d="M852 54h26l12 30h-50z" fill="#c9a063"/><path d="M852 54h26l3 8h-32z" fill="#e2c084"/>
-        <ellipse class="bulb" cx="865" cy="86" rx="9" ry="4" fill="#fff2c8"/>
-      </g>
-
-      <!-- 右音箱 -->
-      <g>
-        <rect x="906" y="120" width="84" height="130" rx="6" fill="url(#gWood)"/>
-        <rect x="913" y="127" width="70" height="116" rx="4" fill="url(#pGrille)"/>
-        <circle cx="948" cy="156" r="10" fill="#3b2b1f"/>
-        <g class="cone"><circle cx="948" cy="208" r="26" fill="#3b2b1f"/><circle cx="948" cy="208" r="17" fill="#2a1d14"/><circle cx="948" cy="208" r="6" fill="#4a3627"/></g>
-      </g>
-    </svg>
-
+    <!-- 控制列 -->
     <div class="controls">
       <button id="btnPrev" title="上一首">⏮</button>
-      <button id="btnPlay" class="primary big" title="播放 / 暫停">▶</button>
+      <button id="btnPlay" class="big" title="播放 / 暫停">▶</button>
       <button id="btnNext" title="下一首">⏭</button>
       <button id="btnSkip">跳過簡介</button>
       <label>循環
@@ -205,7 +96,7 @@
       <span id="count"></span>
     </div>
     <ol id="songList"></ol>
-    <p class="empty" id="emptyHint">還沒有歌曲。按「＋ 新增歌曲」或匯入 CSV。</p>
+    <p class="empty" id="emptyHint">還沒有歌曲。<br>按右上角的 ⚙ →「新增歌曲」或「匯入 CSV」。</p>
   </aside>
 </main>
 </div>

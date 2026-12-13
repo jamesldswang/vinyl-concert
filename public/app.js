@@ -281,7 +281,6 @@ function current() { return songs.find((s) => s.id === currentId); }
 
 function showInfo(s) {
   $("nowTitle").textContent = s.title;
-  $("labelText").textContent = s.title;
   $("nowComposer").textContent = s.composer || "—";
   $("nowLyricist").textContent = s.lyricist || "—";
   $("nowSinger").textContent = s.singer || "—";
@@ -295,9 +294,8 @@ function setPhase(p) {
   const label = { idle: "尚未播放", intro: "🎙 歌曲簡介", introPaused: "⏸ 簡介暫停", playing: "♪ 播放中", paused: "⏸ 暫停" }[p];
   $("phase").textContent = label;
   $("btnPlay").textContent = p === "playing" || p === "intro" ? "⏸" : "▶";
-  $("record").className = "record" + (p === "playing" ? " spin" : p === "intro" ? " slow" : "");
-  $("tonearm").classList.toggle("on", p === "playing" || p === "paused");
-  document.querySelector(".stage").classList.toggle("playing", p === "playing");
+  $("stage").classList.toggle("playing", p === "playing");
+  $("stage").classList.toggle("in-intro", p === "intro");
   $("btnSkip").disabled = !(p === "intro" || p === "introPaused");
 }
 
@@ -519,6 +517,25 @@ $("fileCsv").onchange = async () => {
   saveSongs();
   alert(`已匯入 ${imported.length} 首` + (skipped ? `，略過 ${skipped} 列（缺歌名或連結無效）` : "") + "。");
 };
+
+// ---------- 齒輪選單 ----------
+const menuPop = $("menuPop");
+function toggleMenu(open = menuPop.hidden) {
+  menuPop.hidden = !open;
+  $("btnMenu").setAttribute("aria-expanded", open);
+}
+$("btnMenu").onclick = (e) => { e.stopPropagation(); toggleMenu(); };
+menuPop.addEventListener("click", () => toggleMenu(false)); // 點了項目就收起
+document.addEventListener("click", (e) => { if (!menuPop.hidden && !e.target.closest(".menu")) toggleMenu(false); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") toggleMenu(false); });
+
+$("btnFull").onclick = () => {
+  if (document.fullscreenElement) document.exitFullscreen();
+  else document.documentElement.requestFullscreen().catch(() => {});
+};
+document.addEventListener("fullscreenchange", () => {
+  $("btnFull").textContent = document.fullscreenElement ? "離開全螢幕" : "全螢幕";
+});
 
 // ---------- 啟動 ----------
 setPhase("idle");
