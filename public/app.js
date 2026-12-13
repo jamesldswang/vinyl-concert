@@ -563,7 +563,7 @@ document.addEventListener("fullscreenchange", () => {
   $("btnFull").textContent = document.fullscreenElement ? "離開全螢幕" : "全螢幕";
 });
 
-// ---------- 客廳裡的棋局（圍棋、象棋，純裝飾） ----------
+// ---------- 客廳裡的棋局（圍棋盤上下五子棋，純裝飾） ----------
 function drawBoards() {
   const NS = "http://www.w3.org/2000/svg";
   const el = (tag, attrs, parent) => {
@@ -573,7 +573,7 @@ function drawBoards() {
     return e;
   };
 
-  // 圍棋：19 路，中盤局面
+  // 圍棋盤上的五子棋：棋子集中在中央連線，黑棋斜連四子、一端被堵，白棋正要擋
   const go = $("goSvg");
   go.innerHTML = `<defs>
     <linearGradient id="goWood" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e2b46a"/><stop offset=".5" stop-color="#d6a258"/><stop offset="1" stop-color="#c08944"/></linearGradient>
@@ -586,39 +586,11 @@ function drawBoards() {
     el("line", { x1: v, y1: 10, x2: v, y2: 190, stroke: "#3a2410", "stroke-width": .7 }, go);
   }
   for (const x of [4, 10, 16]) for (const y of [4, 10, 16]) el("circle", { cx: x * 10, cy: y * 10, r: 1.6, fill: "#3a2410" }, go);
-  const B = [[4,4],[16,4],[4,16],[10,10],[15,16],[3,10],[17,10],[5,15],[14,3],[6,3],[11,16],[16,12],[9,9],[13,14]];
-  const W = [[16,16],[3,15],[4,3],[17,3],[16,7],[3,7],[10,4],[12,15],[17,14],[7,16],[15,9],[9,10],[10,9],[14,15]];
+  const B = [[10,10],[11,9],[12,8],[13,7],[9,10],[10,11],[11,11],[8,9],[12,10],[9,12]];
+  const W = [[9,11],[10,9],[11,10],[12,9],[8,11],[10,12],[13,9],[9,8],[7,10]];
   for (const [x, y] of B) el("circle", { cx: x * 10, cy: y * 10, r: 4.7, fill: "url(#stB)" }, go);
   for (const [x, y] of W) el("circle", { cx: x * 10, cy: y * 10, r: 4.7, fill: "url(#stW)" }, go);
 
-  // 象棋：楚河漢界，中局
-  const xq = $("xqSvg");
-  xq.innerHTML = `<defs><linearGradient id="xqWood" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ecd3a0"/><stop offset="1" stop-color="#d4b075"/></linearGradient></defs>`;
-  el("rect", { width: 100, height: 110, fill: "url(#xqWood)" }, xq);
-  const ln = (x1, y1, x2, y2) => el("line", { x1, y1, x2, y2, stroke: "#6b3f1a", "stroke-width": .6 }, xq);
-  for (let r = 0; r < 10; r++) ln(10, 10 + r * 10, 90, 10 + r * 10);
-  for (let f = 0; f < 9; f++) {
-    if (f === 0 || f === 8) ln(10 + f * 10, 10, 10 + f * 10, 100);
-    else { ln(10 + f * 10, 10, 10 + f * 10, 50); ln(10 + f * 10, 60, 10 + f * 10, 100); }
-  }
-  ln(40, 10, 60, 30); ln(60, 10, 40, 30); ln(40, 80, 60, 100); ln(60, 80, 40, 100);
-  el("rect", { x: 8.5, y: 8.5, width: 83, height: 93, fill: "none", stroke: "#6b3f1a", "stroke-width": 1 }, xq);
-  const river = (txt, x) => { const t = el("text", { x, y: 57.2, "font-size": 6, fill: "#6b3f1a", "text-anchor": "middle", "font-family": "Noto Serif TC, serif", "font-weight": 700 }, xq); t.textContent = txt; };
-  river("楚 河", 30); river("漢 界", 70);
-  const piece = (ch, f, r, red) => {
-    const cx = 10 + f * 10, cy = 10 + r * 10;
-    el("circle", { cx, cy: cy + .6, r: 4.5, fill: "#00000040" }, xq);
-    el("circle", { cx, cy, r: 4.5, fill: "#f4e2bd", stroke: "#8a5a2b", "stroke-width": .5 }, xq);
-    el("circle", { cx, cy, r: 3.6, fill: "none", stroke: red ? "#b3261e" : "#222", "stroke-width": .35 }, xq);
-    const t = el("text", { x: cx, y: cy + 1.9, "font-size": 5.2, fill: red ? "#b3261e" : "#1a1a1a", "text-anchor": "middle", "font-family": "Noto Serif TC, serif", "font-weight": 900 }, xq);
-    t.textContent = ch;
-  };
-  const black = [["將",4,0],["士",3,0],["士",4,1],["象",2,0],["象",8,2],["車",0,0],["車",7,3],["馬",2,2],["馬",6,2],["砲",1,4],["砲",7,5],
-                 ["卒",0,3],["卒",2,4],["卒",4,3],["卒",6,3],["卒",8,3]];
-  const red = [["帥",4,9],["仕",3,9],["仕",5,9],["相",2,9],["相",6,9],["俥",0,7],["俥",8,9],["傌",2,7],["傌",6,7],["炮",1,7],["炮",4,7],
-               ["兵",0,6],["兵",2,6],["兵",4,5],["兵",6,6],["兵",8,6]];
-  for (const [c, f, r] of black) piece(c, f, r, false);
-  for (const [c, f, r] of red) piece(c, f, r, true);
 }
 
 // ---------- 啟動 ----------

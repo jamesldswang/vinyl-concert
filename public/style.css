@@ -180,15 +180,12 @@ button.primary:hover { background: #5a3e29; }
 .stage.playing .woofer { animation: thump .47s ease-in-out infinite; }
 @keyframes thump { 0%, 100% { opacity: 0; transform: translate(-50%, -50%) scale(.96); } 50% { opacity: .9; transform: translate(-50%, -50%) scale(1.04); } }
 
-/* 棋局：3D 透視擺在地毯與沙發上 */
+/* 棋局：圍棋盤（下五子棋）以 3D 透視擺在地毯上 */
 .board { transform-style: preserve-3d; filter: sepia(.12) saturate(.92) brightness(.9); }
 .board .top { position: absolute; inset: 0; width: 100%; height: 100%; display: block; box-shadow: 0 0 16px 5px #00000080; }
 .board .edge { position: absolute; left: 0; right: 0; top: 100%; transform-origin: top; transform: rotateX(-90deg); }
 .goban { left: 38.6%; top: 92.4%; width: 13%; aspect-ratio: 1; transform: translate(-50%, -50%) perspective(800px) rotateX(62deg) rotateZ(-7deg); }
 .goban .edge { height: 16%; background: linear-gradient(#b87c3e, #7a4a1e); }
-.xq { left: 72.6%; top: 63.7%; width: 7.4%; aspect-ratio: 100 / 110; transform: translate(-50%, -50%) perspective(800px) rotateX(71deg) rotateZ(2deg); }
-.xq .top { box-shadow: 0 3px 3px #000000b0, 0 6px 10px #00000060; }
-.xq .edge { height: 3.5%; background: #9a6a34; }
 
 /* 茶杯熱氣 */
 .steam { width: 3%; height: 9%; overflow: visible; }
