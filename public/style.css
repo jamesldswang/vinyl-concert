@@ -13,18 +13,18 @@ html, body { height: 100%; margin: 0; overflow: hidden; }
 body {
   color: var(--ink);
   background:
-    radial-gradient(circle at 20% 10%, #fff8e8 0, transparent 40%),
-    radial-gradient(circle at 85% 90%, #e3d2b0 0, transparent 45%),
-    var(--paper);
+    radial-gradient(circle at 20% 10%, #3a2616 0, transparent 40%),
+    radial-gradient(circle at 85% 90%, #24160c 0, transparent 45%),
+    #1c120a;
 }
 button, select, input, textarea { font: inherit; color: inherit; }
 
 /* ---------- 外框（雙線＋四角裝飾），撐滿整個視窗 ---------- */
 .frame {
   position: fixed; inset: 10px; padding: 14px; display: flex;
-  border: 3px solid var(--ink); outline: 1px solid var(--ink); outline-offset: -9px;
+  border: 3px solid #6b4c22; outline: 1px solid #8a6a3a; outline-offset: -9px;
 }
-.corner { position: absolute; width: 30px; height: 30px; background: radial-gradient(circle at 100% 100%, transparent 15px, var(--ink) 16px); z-index: 5; }
+.corner { position: absolute; width: 30px; height: 30px; background: radial-gradient(circle at 100% 100%, transparent 15px, #6b4c22 16px); z-index: 5; }
 .corner.tl { top: -3px; left: -3px; }
 .corner.tr { top: -3px; right: -3px; transform: scaleX(-1); }
 .corner.bl { bottom: -3px; left: -3px; transform: scaleY(-1); }
@@ -246,6 +246,8 @@ main.collapsed .room-img {
 .controls .bright span { min-width: 3.2em; font-variant-numeric: tabular-nums; }
 
 /* 亮度遮罩：疊在最上層、不攔滑鼠；彈出的對話框在 top layer，不受影響 */
+.controls .ver { margin-left: auto; color: #a88b62; font: 13px/1 Georgia, serif; letter-spacing: .05em; }
+
 #dimmer { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; z-index: 9999; }
 
 /* 播放列收放把手 */

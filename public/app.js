@@ -463,6 +463,9 @@ $("optBright").oninput = () => { settings.bright = Number($("optBright").value);
 $("optBright").onchange = saveSettings;
 applyBright();
 
+// 播放列右側顯示版本號
+fetch("/api/config").then((r) => r.json()).then((d) => { if (d.version) $("verTag").textContent = "v" + d.version; }).catch(() => {});
+
 // ---------- 設定 ----------
 async function refreshKeyStatus() {
   try {
