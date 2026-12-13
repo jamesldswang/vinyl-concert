@@ -1,10 +1,9 @@
 // 黑膠音樂會 — 本機伺服器
-// 提供 public/ 靜態檔案，並在 /api/intro 用 Claude 產生歌曲簡介（可選功能）。
+// 提供 public/ 靜態檔案，並在 /api/intro 用 Gemini 產生歌曲簡介（可選功能）。
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import Anthropic from "@anthropic-ai/sdk";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC = path.join(here, "public");
@@ -24,24 +23,25 @@ function readConfig() {
   try { return JSON.parse(fs.readFileSync(CONFIG, "utf8")); } catch { return {}; }
 }
 
-function makeClient() {
-  const { apiKey } = readConfig();
-  // 有在設定頁存金鑰就用它；否則交給 SDK 從環境變數 / ant auth login 取得憑證
-  return apiKey ? new Anthropic({ apiKey }) : new Anthropic();
+function geminiKey() {
+  return readConfig().geminiKey || process.env.GEMINI_API_KEY || "";
 }
+// 可在 config.json 用 "geminiModel" 改模型
+const geminiModel = () => readConfig().geminiModel || "gemini-flash-latest";
+const FALLBACK_MODELS = ["gemini-2.5-flash", "gemini-flash-lite-latest"];
 
 const INTRO_SCHEMA = {
-  type: "object",
+  type: "OBJECT",
   properties: {
-    composer: { type: "string", description: "作曲者" },
-    lyricist: { type: "string", description: "作詞者" },
-    singer: { type: "string", description: "演唱者（原唱或此版本演唱者）" },
-    year: { type: "string", description: "發行年份，不確定則留空字串" },
-    background: { type: "string", description: "歌曲背景重點，100 字內" },
-    script: { type: "string", description: "主持人口吻的一分鐘朗讀稿" },
+    composer: { type: "STRING", description: "作曲者" },
+    lyricist: { type: "STRING", description: "作詞者" },
+    singer: { type: "STRING", description: "演唱者（原唱或此版本演唱者）" },
+    year: { type: "STRING", description: "發行年份，不確定則留空字串" },
+    background: { type: "STRING", description: "歌曲背景重點，100 字內" },
+    script: { type: "STRING", description: "主持人口吻的一分鐘朗讀稿" },
   },
   required: ["composer", "lyricist", "singer", "year", "background", "script"],
-  additionalProperties: false,
+  propertyOrdering: ["composer", "lyricist", "singer", "year", "background", "script"],
 };
 
 const SYSTEM = `你是黑膠音樂會的主持人，用溫暖、有畫面感的繁體中文介紹歌曲。
@@ -50,23 +50,42 @@ const SYSTEM = `你是黑膠音樂會的主持人，用溫暖、有畫面感的�
 只寫你有把握的事實；不確定的欄位填「不詳」，年份不確定就留空字串，稿子裡也不要編造細節。`;
 
 async function generateIntro({ title, singer, youtube }) {
-  const client = makeClient();
+  const key = geminiKey();
+  if (!key) throw new Error("尚未設定 Gemini API 金鑰（右上角「設定」）。");
   const hint = [`歌名：${title}`, singer && `演唱者：${singer}`, youtube && `YouTube 連結：${youtube}`]
     .filter(Boolean).join("\n");
 
-  const response = await client.beta.messages.create({
-    model: "claude-opus-5-5",
-    max_tokens: 4000,
-    betas: ["server-side-fallback-2026-07-01"],
-    fallbacks: "default",
-    output_config: { effort: "low", format: { type: "json_schema", schema: INTRO_SCHEMA } },
-    system: SYSTEM,
-    messages: [{ role: "user", content: hint }],
+  const body = JSON.stringify({
+    systemInstruction: { parts: [{ text: SYSTEM }] },
+    contents: [{ role: "user", parts: [{ text: hint }] }],
+    generationConfig: { responseMimeType: "application/json", responseSchema: INTRO_SCHEMA, temperature: 0.7 },
   });
 
-  if (response.stop_reason === "refusal") throw new Error("模型拒絕了這個請求，請手動填寫簡介。");
-  if (response.stop_reason === "max_tokens") throw new Error("回應被截斷，請再試一次。");
-  const text = response.content.filter((b) => b.type === "text").map((b) => b.text).join("");
+  // 主模型忙碌（503/500/429）時先重試一次，再依序改用備援模型
+  const attempts = [geminiModel(), ...new Set([geminiModel(), ...FALLBACK_MODELS])];
+  let r, d, lastErr = "";
+  for (let i = 0; i < attempts.length; i++) {
+    try {
+      r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${attempts[i]}:generateContent`, {
+        method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": key }, body,
+        signal: AbortSignal.timeout(60000),
+      });
+    } catch (e) {
+      if (e?.name === "TimeoutError") { lastErr = `${attempts[i]} 逾時`; r = { ok: false, status: 504 }; continue; }
+      throw new Error("連不上 Gemini API，請檢查網路。");
+    }
+    d = await r.json().catch(() => ({}));
+    if (r.ok) break;
+    lastErr = d.error?.message || String(r.status);
+    if (r.status === 400 || r.status === 401 || r.status === 403) throw new Error(`Gemini 金鑰無效或沒有權限（${lastErr}）`);
+    if (![429, 500, 503, 504, 404].includes(r.status)) throw new Error(`Gemini 錯誤：${lastErr}`);
+    if (i === 0) await new Promise((ok) => setTimeout(ok, 1500));
+  }
+  if (!r.ok) throw new Error(r.status === 429 ? "Gemini 額度用完或請求太頻繁，稍等再試。" : `Gemini 目前忙碌，請稍後再試（${lastErr}）`);
+  const cand = d.candidates?.[0];
+  if (!cand) throw new Error(`Gemini 沒有回應（${d.promptFeedback?.blockReason || "未知原因"}），請手動填寫簡介。`);
+  if (cand.finishReason && cand.finishReason !== "STOP") throw new Error(`Gemini 回應未完成（${cand.finishReason}），請再試一次。`);
+  const text = (cand.content?.parts || []).filter((p) => !p.thought).map((p) => p.text || "").join("");
   return JSON.parse(text);
 }
 
@@ -93,24 +112,20 @@ const server = http.createServer(async (req, res) => {
       if (!body.title) return sendJson(res, 400, { error: "請先填歌名" });
       sendJson(res, 200, await generateIntro(body));
     } catch (err) {
-      let msg = err?.message || String(err);
-      if (err instanceof Anthropic.AuthenticationError || /api key|credentials|authentication/i.test(msg))
-        msg = "尚未設定 Claude API 金鑰（右上角「設定」），或金鑰無效。";
-      else if (err instanceof Anthropic.RateLimitError) msg = "請求太頻繁，稍等一下再試。";
-      else if (err instanceof Anthropic.APIConnectionError) msg = "連不上 Claude API，請檢查網路。";
-      sendJson(res, 500, { error: msg });
+      sendJson(res, 500, { error: err?.message || String(err) });
     }
     return;
   }
 
   if (url.pathname === "/api/config") {
-    if (req.method === "GET") return sendJson(res, 200, { hasKey: !!readConfig().apiKey || !!process.env.ANTHROPIC_API_KEY });
+    if (req.method === "GET") return sendJson(res, 200, { hasKey: !!geminiKey() });
     if (req.method === "POST") {
       const { apiKey } = await readBody(req).catch(() => ({}));
       const cfg = readConfig();
-      if (apiKey) cfg.apiKey = apiKey.trim(); else delete cfg.apiKey;
+      delete cfg.apiKey;
+      if (apiKey) cfg.geminiKey = apiKey.trim(); else delete cfg.geminiKey;
       fs.writeFileSync(CONFIG, JSON.stringify(cfg, null, 2));
-      return sendJson(res, 200, { hasKey: !!cfg.apiKey });
+      return sendJson(res, 200, { hasKey: !!cfg.geminiKey });
     }
   }
 
