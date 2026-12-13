@@ -1,0 +1,47 @@
+---
+name: vinyl-concert
+description: 維護「黑膠音樂會」（D:\Personal_Git\vinyl-concert，本機 Node 伺服器＋單頁網頁的黑膠風格音樂會播放器：每首歌先用 Gemini 產生並朗讀一分鐘簡介，再播 YouTube）。使用者要改畫面、客廳插畫、播放流程、語音朗讀、AI 簡介、CSV 匯入匯出、修 bug、升版號或發佈 Release 時，先載入這個 skill。
+---
+
+# 黑膠音樂會
+
+本機執行的播放器。`server.js` 提供靜態網頁和兩個 Gemini API 代理；所有畫面與播放邏輯都在 `public/`。使用者用繁體中文溝通，回覆、註解、UI 文字都用繁體中文（台灣用語）。
+
+## 檔案
+
+| 檔案 | 內容 |
+|------|------|
+| `server.js` | Node 內建 http 伺服器（不用 Express），埠 5178，只聽 127.0.0.1。路由：`/api/intro`（Gemini 產生簡介，結構化輸出）、`/api/tts`（Gemini 語音合成）、`/api/config`（GET 回傳 `hasKey`、`version`；POST 存金鑰）、其餘為 `public/` 靜態檔 |
+| `public/index.html` | 版面：外框、標題與齒輪選單、正在播放、客廳場景、播放列、今晚曲目、對話框（編輯歌曲、設定）、亮度遮罩 `#dimmer` |
+| `public/app.js` | 全部前端邏輯，用 `// ---------- 區塊 ----------` 分段：資料、清單、編輯、朗讀、播放器、選項、設定、CSV、齒輪選單、收放 |
+| `public/style.css` | 復古海報風格；客廳動態效果（唱片轉、真空管亮、喇叭震、茶杯冒煙、燈光、灰塵）用百分比定位在 `room.jpg` 上 |
+| `public/img/room.jpg` | 寫實客廳照（2456×944）。牆上經文畫（以賽亞書 60:19）的暗胡桃木畫框約在 x 1856–2060、y 79–344 |
+| `config.json` | 本機設定，**不進 git**：`geminiKey`、`geminiModel`（簡介模型）、`ttsModel`（語音模型） |
+| `tts-cache/` | 語音快取，**不進 git**。檔名是「聲音＋風格指示＋稿子」的 SHA-1 |
+| `start.bat` | 使用者平常的啟動方式：裝套件、開瀏覽器、跑 `node server.js` |
+| `歌單範本.csv` | CSV 匯入範本 |
+
+## 資料與設定
+
+- 歌單和使用者設定存在瀏覽器 localStorage：`vinyl.songs`、`vinyl.settings`。新增設定項目時，要在 `app.js` 的 `settings` 預設值裡補上，舊資料才不會缺欄位。
+- 播放列的勾選項用 `bindCheck(元素id, 設定key)` 綁定；亮度用 `settings.bright`（30–100），以 `#dimmer` 黑色遮罩的透明度實作，不用 CSS filter（filter 會影響 fixed 定位與 YouTube iframe）。
+
+## 語音朗讀注意事項
+
+- Gemini TTS 的風格指示和稿子是串成同一段文字送出的（`TTS_STYLE + text`）。中文指示曾被模型當成稿子念出來，所以 `TTS_STYLE` 用英文，並以 `TRANSCRIPT:` 標出稿子。改動時要維持這個格式。
+- 改了 `TTS_STYLE` 或聲音，快取會自動失效、重新產生（會花額度）。
+- 模型依序嘗試 `config.ttsModel`（預設 `gemini-3.8-flash-tts`）→ `gemini-2.5-flash-preview-tts`。
+
+## 修改後的流程
+
+1. 改 `public/` 的檔案只要重新整理瀏覽器；改 `server.js` 要重啟伺服器（停掉原本的 node 再 `node server.js`）。
+2. 檢查語法：`node --check server.js && node --check public/app.js`
+3. 確認伺服器：`curl http://localhost:5178/api/config` 應回傳 `hasKey` 與 `version`。
+4. 改到客廳圖片時，先備份原圖到 scratchpad，改完裁切該區域放大檢查。
+5. 更新 `README.md` 的功能說明與「版本紀錄」。
+
+## 版號與發佈
+
+- 版號在 `package.json` 的 `version`，伺服器啟動時讀取，顯示在播放列右側和設定視窗。使用者沒說要升版就不要動。
+- 發佈流程：更新 README 版本紀錄 → commit → `git tag -a vX.Y.Z` → `git push origin main --follow-tags` → `gh release create vX.Y.Z --title "vX.Y.Z 標題" --notes ...`。Release 說明分「新功能」「修正」兩段。
+- 推送與發佈前先問使用者，除非使用者已經明確要求發佈。
