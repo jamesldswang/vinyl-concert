@@ -314,8 +314,6 @@ dialog h3 { margin: 0 0 14px; font-family: var(--serif); font-weight: 900; font-
 dialog label { display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: var(--ink-soft); margin-bottom: 10px; }
 dialog input, dialog textarea, dialog select { background: #fffaf0; border: 1px solid #b89f7a; border-radius: 4px; padding: 7px 10px; color: var(--ink); }
 dialog input:focus, dialog textarea:focus, dialog select:focus { outline: 2px solid var(--brass); }
-#csvFileSel { width: 100%; min-height: 12em; }
-#csvFolderPath { word-break: break-all; }
 dialog textarea { resize: vertical; line-height: 1.7; font-family: var(--serif); }
 .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .dlg-actions { display: flex; gap: 8px; align-items: center; margin-top: 8px; flex-wrap: wrap; }

@@ -118,9 +118,8 @@ $("dlgSong").addEventListener("close", () => {
   // 先在背景把這首的簡介語音準備好
   if (settings.engine === "gemini" && settings.speak) fetchTts(introScript(data)).catch(() => {});
   if (editing && editing.id === currentId) showInfo(editing);
-  // 順便問要不要存進歌單資料夾（存到目前使用中的檔案，不再另外確認）
-  const target = settings.csvFile || csvFileName();
-  if (confirm(`已${editing ? "更新" : "新增"}「${data.title}」。\n\n要同時存進歌單資料夾的「${target}」嗎？`)) saveToFolder(target);
+  // 順便問要不要存進歌單資料夾（直接覆寫，不再另外確認）
+  if (confirm(`已${editing ? "更新" : "新增"}「${data.title}」。\n\n要同時存進歌單資料夾的「${CSV_NAME}」嗎？`)) saveToFolder();
 });
 
 form.addEventListener("submit", (e) => {
@@ -530,14 +529,14 @@ function parseCsv(text) {
 }
 
 const buildCsv = () => [CSV_HEADERS.join(","), ...songs.map((s) => [...FIELDS.map((f) => csvEscape(s[f])), isOn(s) ? "是" : "否"].join(","))].join("\r\n");
-const csvFileName = () => `黑膠音樂會歌單_${new Date().toLocaleDateString("sv")}.csv`;
+const CSV_NAME = "黑膠音樂會歌單.csv";
 
 $("btnExport").onclick = () => {
   if (!songs.length) return alert("清單是空的。");
   const blob = new Blob(["\uFEFF" + buildCsv()], { type: "text/csv;charset=utf-8" }); // BOM 讓 Excel 正確顯示中文
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
-  a.download = csvFileName();
+  a.download = CSV_NAME;
   a.click();
   URL.revokeObjectURL(a.href);
 };
@@ -576,44 +575,25 @@ function importCsv(buf) {
 }
 
 // ---------- 歌單資料夾（例如 Google 雲端硬碟） ----------
-const esc = (v) => String(v).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+// 固定讀寫資料夾裡的「黑膠音樂會歌單.csv」，不用選檔、不改檔名
 $("btnFolderLoad").onclick = async () => {
-  let d;
-  try { d = await (await fetch("/api/csv/list")).json(); } catch { return alert("未連到本機伺服器，請用 start.bat 開啟。"); }
-  if (d.error) return alert(d.error + "\n\n可到「設定」修改歌單資料夾。");
-  if (!d.files.length) return alert(`資料夾裡沒有 CSV 檔：\n${d.folder}`);
-  $("csvFolderPath").textContent = d.folder;
-  $("csvFileSel").innerHTML = d.files.map((f) =>
-    `<option value="${esc(f.name)}">${esc(f.name)}　（${new Date(f.mtime).toLocaleString("zh-TW", { hour12: false })}）</option>`).join("");
-  $("csvFileSel").selectedIndex = 0;
-  $("dlgCsv").showModal();
+  let r;
+  try { r = await fetch("/api/csv/file?name=" + encodeURIComponent(CSV_NAME)); } catch { return alert("未連到本機伺服器，請用 start.bat 開啟。"); }
+  if (!r.ok) return alert(`讀不到「${CSV_NAME}」：${(await r.json().catch(() => ({}))).error || "讀取失敗"}\n\n可到「設定」確認歌單資料夾。`);
+  importCsv(await r.arrayBuffer());
 };
-$("csvFileSel").ondblclick = () => $("dlgCsv").close("ok");
-$("dlgCsv").addEventListener("close", async () => {
-  if ($("dlgCsv").returnValue !== "ok" || !$("csvFileSel").value) return;
-  const r = await fetch("/api/csv/file?name=" + encodeURIComponent($("csvFileSel").value));
-  if (!r.ok) return alert((await r.json().catch(() => ({}))).error || "讀取失敗");
-  // 記住這個檔案，之後新增歌曲時就存回它
-  if (importCsv(await r.arrayBuffer())) { settings.csvFile = $("csvFileSel").value; saveSettings(); }
-});
 
-$("btnFolderSave").onclick = async () => {
+$("btnFolderSave").onclick = () => {
   if (!songs.length) return alert("清單是空的。");
-  const name = csvFileName();
-  let list;
-  try { list = await (await fetch("/api/csv/list")).json(); } catch { return alert("未連到本機伺服器，請用 start.bat 開啟。"); }
-  if (list.error) return alert(list.error + "\n\n可到「設定」修改歌單資料夾。");
-  if (list.files.some((f) => f.name === name) && !confirm(`資料夾裡已有「${name}」，要覆蓋嗎？`)) return;
-  saveToFolder(name);
+  saveToFolder();
 };
 
-// 把整份歌單寫進資料夾裡的檔案，並記住它是目前使用中的檔案
-async function saveToFolder(name) {
-  const d = await postJson("/api/csv/file?name=" + encodeURIComponent(name), { text: buildCsv() })
-    .catch(() => ({ error: "存檔失敗：未連到本機伺服器" }));
-  if (d.error) { alert(d.error + "\n\n可到「設定」確認歌單資料夾。"); return false; }
-  settings.csvFile = name; saveSettings();
-  toast(`已存進「${name}」`);
+// 把整份歌單直接覆寫進資料夾的歌單檔
+async function saveToFolder() {
+  const d = await postJson("/api/csv/file?name=" + encodeURIComponent(CSV_NAME), { text: buildCsv() })
+    .catch(() => ({ error: "未連到本機伺服器" }));
+  if (d.error) { alert(`存檔失敗：${d.error}\n\n可到「設定」確認歌單資料夾。`); return false; }
+  toast(`已存進「${CSV_NAME}」`);
   return true;
 }
 
