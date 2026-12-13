@@ -4,11 +4,18 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>黑膠音樂會</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@500;700;900&family=Playfair+Display:wght@700&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<div class="frame">
+<span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span>
 <header>
   <h1>黑膠音樂會</h1>
+  <div class="sub"><span>VINYL CONCERT</span></div>
+  <div class="tagline"><span>♪ 時光迴響・溫暖聆聽 ♪</span></div>
   <div class="actions">
     <button id="btnAdd" class="primary">＋ 新增歌曲</button>
     <button id="btnImport">匯入 CSV</button>
@@ -65,6 +72,7 @@
   </section>
 
   <aside class="list">
+    <h2 class="list-title">今晚曲目</h2>
     <div class="list-head">
       <input type="search" id="search" placeholder="搜尋歌名、演唱者…">
       <span id="count"></span>
@@ -73,6 +81,7 @@
     <p class="empty" id="emptyHint">還沒有歌曲。按「＋ 新增歌曲」或匯入 CSV。</p>
   </aside>
 </main>
+</div>
 
 <dialog id="dlgSong">
   <form method="dialog" id="songForm">
