@@ -563,36 +563,6 @@ document.addEventListener("fullscreenchange", () => {
   $("btnFull").textContent = document.fullscreenElement ? "離開全螢幕" : "全螢幕";
 });
 
-// ---------- 客廳裡的棋局（圍棋盤上下五子棋，純裝飾） ----------
-function drawBoards() {
-  const NS = "http://www.w3.org/2000/svg";
-  const el = (tag, attrs, parent) => {
-    const e = document.createElementNS(NS, tag);
-    for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
-    parent.appendChild(e);
-    return e;
-  };
-
-  // 圍棋盤上的五子棋：棋子集中在中央連線，黑棋斜連四子、一端被堵，白棋正要擋
-  const go = $("goSvg");
-  go.innerHTML = `<defs>
-    <linearGradient id="goWood" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e2b46a"/><stop offset=".5" stop-color="#d6a258"/><stop offset="1" stop-color="#c08944"/></linearGradient>
-    <radialGradient id="stB" cx=".35" cy=".3" r=".7"><stop offset="0" stop-color="#6a6a6a"/><stop offset=".5" stop-color="#1c1c1c"/><stop offset="1" stop-color="#000"/></radialGradient>
-    <radialGradient id="stW" cx=".35" cy=".3" r=".75"><stop offset="0" stop-color="#fff"/><stop offset=".7" stop-color="#e8e4da"/><stop offset="1" stop-color="#b8b2a4"/></radialGradient></defs>`;
-  el("rect", { width: 200, height: 200, fill: "url(#goWood)" }, go);
-  for (let i = 0; i < 19; i++) {
-    const v = 10 + i * 10;
-    el("line", { x1: 10, y1: v, x2: 190, y2: v, stroke: "#3a2410", "stroke-width": .7 }, go);
-    el("line", { x1: v, y1: 10, x2: v, y2: 190, stroke: "#3a2410", "stroke-width": .7 }, go);
-  }
-  for (const x of [4, 10, 16]) for (const y of [4, 10, 16]) el("circle", { cx: x * 10, cy: y * 10, r: 1.6, fill: "#3a2410" }, go);
-  const B = [[10,10],[11,9],[12,8],[13,7],[9,10],[10,11],[11,11],[8,9],[12,10],[9,12]];
-  const W = [[9,11],[10,9],[11,10],[12,9],[8,11],[10,12],[13,9],[9,8],[7,10]];
-  for (const [x, y] of B) el("circle", { cx: x * 10, cy: y * 10, r: 4.7, fill: "url(#stB)" }, go);
-  for (const [x, y] of W) el("circle", { cx: x * 10, cy: y * 10, r: 4.7, fill: "url(#stW)" }, go);
-
-}
-
 // ---------- 今晚曲目收放 ----------
 function applyListCollapsed() {
   const c = !!settings.listCollapsed;
@@ -616,6 +586,5 @@ $("btnBar").onclick = () => { settings.barCollapsed = !settings.barCollapsed; sa
 applyBarCollapsed();
 
 // ---------- 啟動 ----------
-drawBoards();
 setPhase("idle");
 renderList();

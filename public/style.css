@@ -146,91 +146,35 @@ button.primary:hover { background: #5a3e29; }
   -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 110px);
   mask-image: linear-gradient(to bottom, transparent 0, #000 110px);
 }
+/* 寫實客廳照（2456×944）：
+   展開曲目時以高度填滿、靠左偏中，右邊的棋桌被曲目蓋住；收起後整張展開，露出棋桌、凳子與吊燈 */
+.room { --W: max(100cqw, calc(100cqh * 2456 / 944)); }
 .room-img {
-  position: absolute; bottom: 0; left: 50%; transform: translateX(-50%);
-  height: 100%; aspect-ratio: 1702 / 994; min-width: 100%;
+  position: absolute; bottom: 0; z-index: 1;
+  width: var(--W); aspect-ratio: 2456 / 944;
+  left: max(calc(100cqw - var(--W)), min(0px, calc(50cqw - var(--W) * .3)));
   background: url("img/room.jpg") center bottom / 100% 100% no-repeat;
-  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 4%, #000 96%, transparent 100%);
-  mask-image: linear-gradient(to right, transparent 0, #000 4%, #000 96%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 7%), linear-gradient(to right, #000 96%, transparent);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(to bottom, transparent 0, #000 7%), linear-gradient(to right, #000 96%, transparent);
+  mask-composite: intersect;
+}
+main.collapsed .room-img {
+  width: 100cqw; left: 0;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 7%); mask-image: linear-gradient(to bottom, transparent 0, #000 7%);
 }
 .fx { position: absolute; pointer-events: none; }
 
-/* 收起曲目時：插畫靠左（最多佔 72% 寬），右邊延伸牆面地板，擺上琴葉榕、吊燈、象棋桌與凳子
-   --ih / --iw：插畫的高與寬（以 .room 為容器計算） */
-.room { --ih: min(100cqh, calc(100cqw * .72 * 994 / 1702)); --iw: calc(var(--ih) * 1702 / 994); --mid: calc((100cqw + var(--iw)) / 2); }
-.room-img { z-index: 1; }
-main.collapsed .room-img {
-  left: 0; transform: none; min-width: 0; height: var(--ih);
-  -webkit-mask-image: linear-gradient(to right, #000 0, #000 93%, transparent 100%), linear-gradient(to bottom, transparent 0, #000 14%);
-  -webkit-mask-composite: source-in;
-  mask-image: linear-gradient(to right, #000 0, #000 93%, transparent 100%), linear-gradient(to bottom, transparent 0, #000 14%);
-  mask-composite: intersect;
-}
-.side-wall, .side-props, .side-plant, .side-lamp, .side-cord, .side-glow { display: none; }
-main.collapsed .side-wall {
-  display: block; position: absolute; inset: 0; z-index: 0;
-  background: linear-gradient(180deg, #354033 0%, #3b4638 60%, #2c2a1f calc(100cqh - var(--ih) * .235), #1f170f calc(100cqh - var(--ih) * .225), #7a4a28 calc(100cqh - var(--ih) * .222), #6a3d1f 90%, #5a3418 100%);
-}
-main.collapsed .side-wall::after { /* 地板木紋 */
-  content: ""; position: absolute; left: 0; right: 0; top: calc(100cqh - var(--ih) * .222); bottom: 0;
-  background: repeating-linear-gradient(180deg, transparent 0 2.6cqh, #00000028 2.6cqh calc(2.6cqh + 1px)),
-              repeating-linear-gradient(90deg, transparent 0 18cqh, #00000018 18cqh calc(18cqh + 1px));
-}
-/* 交界處的琴葉榕：遮住插畫右緣 */
-main.collapsed .side-plant {
-  display: block; position: absolute; z-index: 3; bottom: .5cqh; height: calc(var(--ih) * .74); width: calc(var(--ih) * .74 * 220 / 440);
-  left: calc(var(--iw) * .965); transform: translateX(-50%); filter: brightness(.82) sepia(.1); pointer-events: none;
-}
-/* 象棋桌上方的吊燈：燈線一路接到天花板 */
-main.collapsed .side-cord {
-  display: block; position: absolute; z-index: 3; top: 0; left: var(--mid); width: 2px; transform: translateX(-50%);
-  height: calc(99cqh - var(--ih) * .47); background: #1d140c; pointer-events: none;
-}
-main.collapsed .side-lamp {
-  display: block; position: absolute; z-index: 3; top: calc(99cqh - var(--ih) * .48); left: var(--mid); transform: translateX(-50%);
-  width: calc(var(--ih) * .2); height: calc(var(--ih) * .2 * 90 / 200); pointer-events: none;
-}
-main.collapsed .side-glow {
-  display: block; position: absolute; z-index: 2; top: calc(99cqh - var(--ih) * .42); left: var(--mid); transform: translateX(-50%);
-  height: calc(var(--ih) * .5); width: calc(var(--ih) * .75);
-  background: radial-gradient(ellipse 45% 55% at 50% 8%, #ffd69a66 0, #ffc87822 45%, transparent 72%);
-  mix-blend-mode: screen; pointer-events: none; animation: lamp 8s ease-in-out infinite;
-}
-/* 收起時：用牆面蓋掉插畫右上角半截的掛畫，改掛一幅完整的到延伸牆上 */
-.wallpatch { display: none; }
-main.collapsed .wallpatch {
-  display: block; position: absolute; left: 78.5%; top: 0; width: 21.5%; height: 27.16%;
-  background: url(img/wallpatch.jpg) center / 100% 100% no-repeat;
-  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 8%), linear-gradient(to bottom, #000 88%, transparent 100%);
-  -webkit-mask-composite: source-in;
-  mask-image: linear-gradient(to right, transparent 0, #000 8%), linear-gradient(to bottom, #000 88%, transparent 100%);
-  mask-composite: intersect;
-}
-.side-painting { display: none; }
-main.collapsed .side-painting {
-  display: block; position: absolute; z-index: 2; left: calc(var(--mid) - var(--ih) * .03); transform: translateX(-100%);
-  top: calc(99cqh - var(--ih) * .84); width: calc(var(--ih) * .24); aspect-ratio: 250 / 146;
-  background: url(img/painting.jpg) center / cover no-repeat;
-  border: calc(var(--ih) * .011) solid #6b4422; outline: 1px solid #2b1a0d;
-  box-shadow: inset 0 0 0 calc(var(--ih) * .006) #e9dcc0, inset 0 0 calc(var(--ih) * .02) #0007, 6px 10px 18px #0008;
-  filter: brightness(.85) sepia(.12); pointer-events: none;
-}
-main.collapsed .side-props {
-  display: block; position: absolute; z-index: 2; bottom: 1cqh; left: var(--mid); transform: translateX(-50%);
-  height: calc(var(--ih) * .44); width: calc(var(--ih) * .44 * 520 / 360);
-  filter: brightness(.88) sepia(.08); pointer-events: none;
-}
-
-/* 檯燈光暈 */
 .lampglow {
-  left: 66.86%; top: 17.6%; width: 42%; aspect-ratio: 1; transform: translate(-50%, -50%);
+  left: 48.25%; top: 15%; width: 30%; aspect-ratio: 1; transform: translate(-50%, -50%);
   background: radial-gradient(circle, #ffd696 0, #ffc87833 22%, transparent 60%);
   mix-blend-mode: screen; opacity: .45; animation: lamp 7s ease-in-out infinite;
 }
+.lampglow.l2 { left: 86%; top: 62%; width: 16%; animation-delay: -3s; }
 @keyframes lamp { 0%, 100% { opacity: .45; } 45% { opacity: .6; } 50% { opacity: .38; } 55% { opacity: .55; } }
 
 /* 唱盤上旋轉的標籤 */
-.disc { left: 18.92%; top: 38.63%; width: 4.58%; aspect-ratio: 1; transform: scaleY(.23); }
+.disc { left: 15.27%; top: 41.95%; width: 2.9%; aspect-ratio: 1; transform: translate(-50%, -50%) scaleY(.3); }
 .disc-label {
   width: 100%; height: 100%; border-radius: 50%;
   background:
@@ -244,35 +188,29 @@ main.collapsed .side-props {
 
 /* 真空管：放歌時發亮 */
 .tube {
-  width: 5.5%; aspect-ratio: .7; transform: translate(-50%, -50%);
+  width: 3.4%; aspect-ratio: .7; transform: translate(-50%, -50%);
   background: radial-gradient(ellipse, #ffb45acc 0, #ff9a3c44 35%, transparent 68%);
   mix-blend-mode: screen; opacity: .15; transition: opacity 1.5s;
 }
-.tube.t1 { left: 35.96%; top: 38.53%; }
-.tube.t2 { left: 42.13%; top: 37.32%; }
+.tube.t1 { left: 25.65%; top: 37.6%; }
+.tube.t2 { left: 30.33%; top: 36%; }
 .stage.playing .tube { opacity: .9; animation: tube 2.6s ease-in-out infinite; }
 .stage.playing .tube.t2 { animation-delay: -1.1s; }
 @keyframes tube { 50% { opacity: .65; } }
 
 /* 音箱喇叭：放歌時震動 */
 .woofer {
-  left: 8.99%; top: 84.1%; width: 8.05%; height: 16.9%; transform: translate(-50%, -50%); border-radius: 50%;
+  left: 6.72%; top: 87.4%; width: 6.1%; height: 18%; transform: translate(-50%, -50%); border-radius: 50%;
   background: radial-gradient(circle, #00000055 0, #0000 70%); opacity: 0;
 }
 .stage.playing .woofer { animation: thump .47s ease-in-out infinite; }
 @keyframes thump { 0%, 100% { opacity: 0; transform: translate(-50%, -50%) scale(.96); } 50% { opacity: .9; transform: translate(-50%, -50%) scale(1.04); } }
 
-/* 棋局：圍棋盤（下五子棋）以 3D 透視擺在地毯上 */
-.board { transform-style: preserve-3d; filter: sepia(.12) saturate(.92) brightness(.9); }
-.board .top { position: absolute; inset: 0; width: 100%; height: 100%; display: block; box-shadow: 0 0 16px 5px #00000080; }
-.board .edge { position: absolute; left: 0; right: 0; top: 100%; transform-origin: top; transform: rotateX(-90deg); }
-.goban { left: 38.6%; top: 92.4%; width: 13%; aspect-ratio: 1; transform: translate(-50%, -50%) perspective(800px) rotateX(62deg) rotateZ(-7deg); }
-.goban .edge { height: 16%; background: linear-gradient(#b87c3e, #7a4a1e); }
 
 /* 茶杯熱氣 */
-.steam { width: 3%; height: 9%; overflow: visible; }
-.steam.s1 { left: 58.34%; top: 68.4%; }
-.steam.s2 { left: 63.57%; top: 65.5%; }
+.steam { width: 2.4%; height: 9%; overflow: visible; }
+.steam.s1 { left: 41.9%; top: 71.5%; }
+.steam.s2 { left: 46%; top: 68.9%; }
 .steam path { fill: none; stroke: #fff8ec; stroke-width: 3; stroke-linecap: round; opacity: 0; animation: steam 3.4s ease-in-out infinite; }
 .steam path:nth-child(2) { animation-delay: -1.7s; }
 .steam.s2 path { animation-delay: -.8s; }
@@ -280,7 +218,7 @@ main.collapsed .side-props {
 @keyframes steam { 0% { opacity: 0; transform: translateY(6px); } 35% { opacity: .5; } 100% { opacity: 0; transform: translateY(-18px); } }
 
 /* 燈光裡飄浮的微塵 */
-.dust { left: 66%; top: 20%; width: 13%; height: 30%; }
+.dust { left: 50.5%; top: 17%; width: 12%; height: 25%; }
 .dust i { position: absolute; width: 3px; height: 3px; border-radius: 50%; background: #ffe7b0; box-shadow: 0 0 4px #ffd28a; opacity: 0; animation: dust 10s linear infinite; }
 .dust i:nth-child(1) { left: 10%; top: 80%; }
 .dust i:nth-child(2) { left: 35%; top: 60%; animation-delay: -2s; animation-duration: 12s; }
