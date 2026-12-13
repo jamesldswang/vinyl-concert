@@ -478,6 +478,7 @@ $("btnSettings").onclick = () => {
   $("setSeconds").value = settings.seconds; $("setRate").value = settings.rate; $("setKey").value = "";
   $("setEngine").value = settings.engine; $("setTtsVoice").value = settings.ttsVoice;
   fillVoices(); refreshKeyStatus(); $("dlgSettings").showModal();
+  fetch("/api/config").then((r) => r.json()).then((d) => { $("setCsvFolder").value = $("setCsvFolder").dataset.was = d.csvFolder || ""; }).catch(() => {});
 };
 $("dlgSettings").addEventListener("close", async () => {
   settings.seconds = Math.min(180, Math.max(10, Number($("setSeconds").value) || 60));
@@ -488,7 +489,13 @@ $("dlgSettings").addEventListener("close", async () => {
   saveSettings();
   const key = $("setKey").value.trim();
   if (key) await fetch("/api/config", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ apiKey: key }) });
+  const folder = $("setCsvFolder").value.trim();
+  if (folder !== ($("setCsvFolder").dataset.was ?? folder)) {
+    const d = await postJson("/api/csv-folder", { folder }).catch(() => null);
+    if (d && !d.exists) alert(`歌單資料夾設定為：\n${d.csvFolder}\n\n但目前找不到這個資料夾，請確認路徑（或雲端硬碟是否已啟動）。`);
+  }
 });
+const postJson = (url, body) => fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then((r) => r.json());
 $("btnClearKey").onclick = async () => {
   await fetch("/api/config", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
   refreshKeyStatus();
@@ -519,13 +526,15 @@ function parseCsv(text) {
   return rows.filter((r) => r.some((c) => c.trim() !== ""));
 }
 
+const buildCsv = () => [CSV_HEADERS.join(","), ...songs.map((s) => [...FIELDS.map((f) => csvEscape(s[f])), isOn(s) ? "是" : "否"].join(","))].join("\r\n");
+const csvFileName = () => `黑膠音樂會歌單_${new Date().toLocaleDateString("sv")}.csv`;
+
 $("btnExport").onclick = () => {
   if (!songs.length) return alert("清單是空的。");
-  const lines = [CSV_HEADERS.join(","), ...songs.map((s) => [...FIELDS.map((f) => csvEscape(s[f])), isOn(s) ? "是" : "否"].join(","))];
-  const blob = new Blob(["﻿" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" }); // BOM 讓 Excel 正確顯示中文
+  const blob = new Blob(["\uFEFF" + buildCsv()], { type: "text/csv;charset=utf-8" }); // BOM 讓 Excel 正確顯示中文
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
-  a.download = `黑膠音樂會歌單_${new Date().toISOString().slice(0, 10)}.csv`;
+  a.download = csvFileName();
   a.click();
   URL.revokeObjectURL(a.href);
 };
@@ -534,9 +543,13 @@ $("btnImport").onclick = () => $("fileCsv").click();
 $("fileCsv").onchange = async () => {
   const file = $("fileCsv").files[0];
   $("fileCsv").value = "";
-  if (!file) return;
-  let text = await file.text();
-  if (text.includes("�")) text = new TextDecoder("big5").decode(await file.arrayBuffer()); // 舊版 Excel 存的 Big5
+  if (file) importCsv(await file.arrayBuffer());
+};
+
+// 解碼（UTF-8，不行就當舊版 Excel 的 Big5）後匯入
+function importCsv(buf) {
+  let text = new TextDecoder("utf-8").decode(buf);
+  if (text.includes("\uFFFD")) text = new TextDecoder("big5").decode(buf);
   const rows = parseCsv(text);
   if (rows.length < 2) return alert("CSV 沒有資料。");
   const header = rows[0].map((h) => h.trim().toLowerCase().replace(/\s/g, ""));
@@ -556,6 +569,38 @@ $("fileCsv").onchange = async () => {
   songs = replace ? imported : songs.concat(imported);
   saveSongs();
   alert(`已匯入 ${imported.length} 首` + (skipped ? `，略過 ${skipped} 列（缺歌名或連結無效）` : "") + "。");
+}
+
+// ---------- 歌單資料夾（例如 Google 雲端硬碟） ----------
+const esc = (v) => String(v).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+$("btnFolderLoad").onclick = async () => {
+  let d;
+  try { d = await (await fetch("/api/csv/list")).json(); } catch { return alert("未連到本機伺服器，請用 start.bat 開啟。"); }
+  if (d.error) return alert(d.error + "\n\n可到「設定」修改歌單資料夾。");
+  if (!d.files.length) return alert(`資料夾裡沒有 CSV 檔：\n${d.folder}`);
+  $("csvFolderPath").textContent = d.folder;
+  $("csvFileSel").innerHTML = d.files.map((f) =>
+    `<option value="${esc(f.name)}">${esc(f.name)}　（${new Date(f.mtime).toLocaleString("zh-TW", { hour12: false })}）</option>`).join("");
+  $("csvFileSel").selectedIndex = 0;
+  $("dlgCsv").showModal();
+};
+$("csvFileSel").ondblclick = () => $("dlgCsv").close("ok");
+$("dlgCsv").addEventListener("close", async () => {
+  if ($("dlgCsv").returnValue !== "ok" || !$("csvFileSel").value) return;
+  const r = await fetch("/api/csv/file?name=" + encodeURIComponent($("csvFileSel").value));
+  if (!r.ok) return alert((await r.json().catch(() => ({}))).error || "讀取失敗");
+  importCsv(await r.arrayBuffer());
+});
+
+$("btnFolderSave").onclick = async () => {
+  if (!songs.length) return alert("清單是空的。");
+  const name = csvFileName();
+  let list;
+  try { list = await (await fetch("/api/csv/list")).json(); } catch { return alert("未連到本機伺服器，請用 start.bat 開啟。"); }
+  if (list.error) return alert(list.error + "\n\n可到「設定」修改歌單資料夾。");
+  if (list.files.some((f) => f.name === name) && !confirm(`資料夾裡已有「${name}」，要覆蓋嗎？`)) return;
+  const d = await postJson("/api/csv/file?name=" + encodeURIComponent(name), { text: buildCsv() }).catch(() => ({ error: "存檔失敗" }));
+  alert(d.error ? d.error : `已存到：\n${d.saved}`);
 };
 
 // ---------- 齒輪選單 ----------

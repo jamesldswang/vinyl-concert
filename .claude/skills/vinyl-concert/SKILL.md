@@ -11,12 +11,12 @@ description: 維護「黑膠音樂會」（D:\Personal_Git\vinyl-concert，本�
 
 | 檔案 | 內容 |
 |------|------|
-| `server.js` | Node 內建 http 伺服器（不用 Express），埠 5178，只聽 127.0.0.1。路由：`/api/intro`（Gemini 產生簡介，結構化輸出）、`/api/tts`（Gemini 語音合成）、`/api/config`（GET 回傳 `hasKey`、`version`；POST 存金鑰）、其餘為 `public/` 靜態檔 |
+| `server.js` | Node 內建 http 伺服器（不用 Express），埠 5178，只聽 127.0.0.1。路由：`/api/intro`（Gemini 產生簡介，結構化輸出）、`/api/tts`（Gemini 語音合成）、`/api/config`（GET 回傳 `hasKey`、`version`、`csvFolder`；POST 存金鑰）、`/api/csv-folder`（POST 改歌單資料夾）、`/api/csv/list`、`/api/csv/file?name=`（GET 讀原始位元組、POST `{text}` 存檔並加 BOM）、其餘為 `public/` 靜態檔 |
 | `public/index.html` | 版面：外框、標題與齒輪選單、正在播放、客廳場景、播放列、今晚曲目、對話框（編輯歌曲、設定）、亮度遮罩 `#dimmer` |
 | `public/app.js` | 全部前端邏輯，用 `// ---------- 區塊 ----------` 分段：資料、清單、編輯、朗讀、播放器、選項、設定、CSV、齒輪選單、收放 |
 | `public/style.css` | 復古海報風格，外框與今晚曲目為暗色系（夜間不刺眼）；客廳動態效果（唱片轉、真空管亮、喇叭震、茶杯冒煙、燈光、灰塵）用百分比定位在 `room.jpg` 上 |
 | `public/img/room.jpg` | 寫實客廳照（2456×944）。牆上經文畫（以賽亞書 60:19）的暗胡桃木畫框約在 x 1856–2060、y 79–344 |
-| `config.json` | 本機設定，**不進 git**：`geminiKey`、`geminiModel`（簡介模型）、`ttsModel`（語音模型） |
+| `config.json` | 本機設定，**不進 git**：`geminiKey`、`geminiModel`（簡介模型）、`ttsModel`（語音模型）、`csvFolder`（歌單資料夾，沒設就用 `server.js` 的 `DEFAULT_CSV_FOLDER`，即使用者的 Google 雲端硬碟資料夾；注意路徑中 `Obsidian  repository` 是兩個空格） |
 | `tts-cache/` | 語音快取，**不進 git**。檔名是「聲音＋風格指示＋稿子」的 SHA-1 |
 | `start.bat` | 使用者平常的啟動方式：裝套件、開瀏覽器、跑 `node server.js` |
 | `歌單範本.csv` | CSV 匯入範本 |
@@ -25,6 +25,12 @@ description: 維護「黑膠音樂會」（D:\Personal_Git\vinyl-concert，本�
 
 - 歌單和使用者設定存在瀏覽器 localStorage：`vinyl.songs`、`vinyl.settings`。新增設定項目時，要在 `app.js` 的 `settings` 預設值裡補上，舊資料才不會缺欄位。
 - 播放列的勾選項用 `bindCheck(元素id, 設定key)` 綁定；亮度用 `settings.bright`（30–100），以 `#dimmer` 黑色遮罩的透明度實作，不用 CSS filter（filter 會影響 fixed 定位與 YouTube iframe）。
+
+## 歌單資料夾
+
+- CSV 的匯入邏輯集中在 `importCsv(arrayBuffer)`（先試 UTF-8，有亂碼就改用 Big5），匯出內容由 `buildCsv()` 產生；檔案匯入、資料夾載入、下載、存到資料夾都共用它們。
+- `csvPath()` 只接受資料夾內的 `.csv` 檔名（`path.basename(name) === name`），不要放寬，避免讀寫到資料夾外。
+- `readBody` 先收齊 Buffer 再解碼，避免中文被切在兩個區塊之間；上限 8 MB。
 
 ## 語音朗讀注意事項
 

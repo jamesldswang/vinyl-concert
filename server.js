@@ -30,6 +30,15 @@ function geminiKey() {
 }
 // 可在 config.json 用 "geminiModel" 改模型
 const geminiModel = () => readConfig().geminiModel || "gemini-flash-latest";
+// 歌單 CSV 資料夾（可在設定裡改，存在 config.json 的 csvFolder）
+const DEFAULT_CSV_FOLDER = "G:\\我的雲端硬碟\\AI\\Obsidian  repository\\AI Tool\\vinyl-concert";
+const csvFolder = () => readConfig().csvFolder || DEFAULT_CSV_FOLDER;
+// 只接受資料夾裡的 .csv 檔名，不能用 ..\ 跑到別的地方
+function csvPath(name) {
+  name = String(name || "");
+  if (!/\.csv$/i.test(name) || path.basename(name) !== name) throw new Error("檔名不正確");
+  return path.join(csvFolder(), name);
+}
 const FALLBACK_MODELS = ["gemini-2.5-flash", "gemini-flash-lite-latest"];
 
 // ---------- 語音合成（Gemini TTS）----------
@@ -150,9 +159,9 @@ function sendJson(res, status, obj) {
 
 function readBody(req) {
   return new Promise((resolve, reject) => {
-    let data = "";
-    req.on("data", (c) => { data += c; if (data.length > 1e6) req.destroy(); });
-    req.on("end", () => { try { resolve(data ? JSON.parse(data) : {}); } catch (e) { reject(e); } });
+    const chunks = []; let size = 0; // 先收齊再解碼，避免中文字被切在兩個區塊之間變亂碼
+    req.on("data", (c) => { chunks.push(c); size += c.length; if (size > 8e6) req.destroy(); });
+    req.on("end", () => { const data = Buffer.concat(chunks).toString("utf8"); try { resolve(data ? JSON.parse(data) : {}); } catch (e) { reject(e); } });
     req.on("error", reject);
   });
 }
@@ -184,8 +193,44 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  // 歌單資料夾：設定路徑、列出 CSV、讀檔、存檔
+  if (url.pathname === "/api/csv-folder" && req.method === "POST") {
+    const { folder } = await readBody(req).catch(() => ({}));
+    const cfg = readConfig();
+    if (folder && folder.trim()) cfg.csvFolder = folder.trim(); else delete cfg.csvFolder;
+    fs.writeFileSync(CONFIG, JSON.stringify(cfg, null, 2));
+    return sendJson(res, 200, { csvFolder: csvFolder(), exists: fs.existsSync(csvFolder()) });
+  }
+  if (url.pathname === "/api/csv/list") {
+    const dir = csvFolder();
+    try {
+      const files = fs.readdirSync(dir).filter((f) => /\.csv$/i.test(f))
+        .map((f) => ({ name: f, mtime: fs.statSync(path.join(dir, f)).mtimeMs }))
+        .sort((a, b) => b.mtime - a.mtime);
+      return sendJson(res, 200, { folder: dir, files });
+    } catch {
+      return sendJson(res, 404, { folder: dir, error: `找不到資料夾：${dir}` });
+    }
+  }
+  if (url.pathname === "/api/csv/file") {
+    try {
+      const file = csvPath(url.searchParams.get("name"));
+      if (req.method === "GET") {
+        res.writeHead(200, { "Content-Type": "application/octet-stream", "Cache-Control": "no-store" });
+        return res.end(fs.readFileSync(file)); // 原始位元組，交給瀏覽器判斷 UTF-8 或 Big5
+      }
+      if (req.method === "POST") {
+        const { text } = await readBody(req);
+        fs.writeFileSync(file, "\uFEFF" + String(text ?? "")); // BOM 讓 Excel 正確顯示中文
+        return sendJson(res, 200, { saved: file });
+      }
+    } catch (e) {
+      return sendJson(res, 400, { error: e.code === "ENOENT" ? "找不到檔案或資料夾" : e.message });
+    }
+  }
+
   if (url.pathname === "/api/config") {
-    if (req.method === "GET") return sendJson(res, 200, { hasKey: !!geminiKey(), version: VERSION });
+    if (req.method === "GET") return sendJson(res, 200, { hasKey: !!geminiKey(), version: VERSION, csvFolder: csvFolder() });
     if (req.method === "POST") {
       const { apiKey } = await readBody(req).catch(() => ({}));
       const cfg = readConfig();

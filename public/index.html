@@ -26,6 +26,9 @@
           <button id="btnAdd">＋ 新增歌曲</button>
           <button id="btnImport">匯入 CSV</button>
           <button id="btnExport">匯出 CSV</button>
+          <hr>
+          <button id="btnFolderLoad">從資料夾載入歌單</button>
+          <button id="btnFolderSave">存到資料夾</button>
           <button id="btnFull">全螢幕</button>
           <hr>
           <button id="btnSettings">設定</button>
@@ -134,6 +137,19 @@
   </form>
 </dialog>
 
+<dialog id="dlgCsv">
+  <form method="dialog">
+    <h3>從資料夾載入歌單</h3>
+    <p class="hint" id="csvFolderPath"></p>
+    <label>選擇檔案（最新的在最上面）<select id="csvFileSel" size="8"></select></label>
+    <div class="dlg-actions">
+      <button value="cancel">取消</button>
+      <span class="spacer"></span>
+      <button value="ok" class="primary">載入</button>
+    </div>
+  </form>
+</dialog>
+
 <dialog id="dlgSettings">
   <form method="dialog">
     <h3>設定</h3>
@@ -162,6 +178,10 @@
       <input type="password" id="setKey" placeholder="（留空表示不變更）">
     </label>
     <p class="hint" id="keyStatus"></p>
+    <label>歌單資料夾（「從資料夾載入歌單」「存到資料夾」用）
+      <input type="text" id="setCsvFolder" spellcheck="false">
+    </label>
+    <p class="hint">可以填 Google 雲端硬碟同步資料夾，例如 G:\我的雲端硬碟\…；留空恢復預設。</p>
     <p class="hint" id="appVersion"></p>
     <div class="dlg-actions">
       <button type="button" id="btnClearKey">清除金鑰</button>
