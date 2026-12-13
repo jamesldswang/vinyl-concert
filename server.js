@@ -2,6 +2,7 @@
 // 提供 public/ 靜態檔案，並在 /api/intro 用 Gemini 產生歌曲簡介（可選功能）。
 import http from "node:http";
 import fs from "node:fs";
+import crypto from "node:crypto";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -29,6 +30,57 @@ function geminiKey() {
 // 可在 config.json 用 "geminiModel" 改模型
 const geminiModel = () => readConfig().geminiModel || "gemini-flash-latest";
 const FALLBACK_MODELS = ["gemini-2.5-flash", "gemini-flash-lite-latest"];
+
+// ---------- 語音合成（Gemini TTS）----------
+// 產生過的語音存在 tts-cache/，同一段稿子、同一個聲音不會重複花額度
+const TTS_CACHE = path.join(here, "tts-cache");
+const ttsModels = () => [...new Set([readConfig().ttsModel || "gemini-3.8-flash-tts", "gemini-2.5-flash-preview-tts"])];
+const TTS_STYLE = "請用溫暖、從容、帶點感情的電台主持人語氣，以台灣口音的國語自然地朗讀以下內容，句子之間有適當停頓，只念內容本身：\n\n";
+
+// 把原始 PCM（audio/L16）包成瀏覽器能播的 WAV
+function pcmToWav(pcm, rate = 24000, channels = 1) {
+  const h = Buffer.alloc(44);
+  h.write("RIFF", 0); h.writeUInt32LE(36 + pcm.length, 4); h.write("WAVE", 8);
+  h.write("fmt ", 12); h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20); h.writeUInt16LE(channels, 22);
+  h.writeUInt32LE(rate, 24); h.writeUInt32LE(rate * channels * 2, 28); h.writeUInt16LE(channels * 2, 32); h.writeUInt16LE(16, 34);
+  h.write("data", 36); h.writeUInt32LE(pcm.length, 40);
+  return Buffer.concat([h, pcm]);
+}
+
+async function synthesize(text, voice) {
+  const key = geminiKey();
+  if (!key) throw new Error("尚未設定 Gemini API 金鑰");
+  const file = path.join(TTS_CACHE, crypto.createHash("sha1").update(`${voice}\n${TTS_STYLE}${text}`).digest("hex") + ".wav");
+  if (fs.existsSync(file)) return fs.readFileSync(file);
+
+  let lastErr = "";
+  for (const model of ttsModels()) {
+    let r;
+    try {
+      r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: TTS_STYLE + text }] }],
+          generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } } },
+        }),
+        signal: AbortSignal.timeout(120000),
+      });
+    } catch (e) {
+      lastErr = e?.name === "TimeoutError" ? `${model} 逾時` : "連不上 Gemini";
+      continue;
+    }
+    const d = await r.json().catch(() => ({}));
+    const data = d.candidates?.[0]?.content?.parts?.find((p) => p.inlineData)?.inlineData;
+    if (!r.ok || !data) { lastErr = d.error?.message || `${model} 沒有回傳語音`; continue; }
+    let audio = Buffer.from(data.data, "base64");
+    if (!/wav/i.test(data.mimeType)) audio = pcmToWav(audio, Number(data.mimeType.match(/rate=(\d+)/)?.[1]) || 24000);
+    fs.mkdirSync(TTS_CACHE, { recursive: true });
+    fs.writeFileSync(file, audio);
+    return audio;
+  }
+  throw new Error(`語音合成失敗：${lastErr}`);
+}
 
 const INTRO_SCHEMA = {
   type: "OBJECT",
@@ -111,6 +163,19 @@ const server = http.createServer(async (req, res) => {
       const body = await readBody(req);
       if (!body.title) return sendJson(res, 400, { error: "請先填歌名" });
       sendJson(res, 200, await generateIntro(body));
+    } catch (err) {
+      sendJson(res, 500, { error: err?.message || String(err) });
+    }
+    return;
+  }
+
+  if (url.pathname === "/api/tts" && req.method === "POST") {
+    try {
+      const { text, voice } = await readBody(req);
+      if (!text) return sendJson(res, 400, { error: "沒有朗讀內容" });
+      const audio = await synthesize(String(text).slice(0, 3000), /^[A-Za-z]+$/.test(voice || "") ? voice : "Kore");
+      res.writeHead(200, { "Content-Type": "audio/wav", "Content-Length": audio.length });
+      res.end(audio);
     } catch (err) {
       sendJson(res, 500, { error: err?.message || String(err) });
     }

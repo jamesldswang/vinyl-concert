@@ -17,7 +17,7 @@ const HEADER_ALIASES = {
 
 // ---------- 資料 ----------
 let songs = load("vinyl.songs", []);
-let settings = Object.assign({ seconds: 60, rate: 1, voice: "", loop: "none", intro: true, speak: true, video: false },
+let settings = Object.assign({ seconds: 60, rate: 1, voice: "", engine: "gemini", ttsVoice: "Kore", loop: "none", intro: true, speak: true, video: false },
   load("vinyl.settings", {}));
 
 function load(key, fallback) {
@@ -100,6 +100,8 @@ $("dlgSong").addEventListener("close", () => {
   if (editing) Object.assign(editing, data);
   else songs.push({ id: newId(), ...data });
   saveSongs();
+  // 先在背景把這首的簡介語音準備好
+  if (settings.engine === "gemini" && settings.speak) fetchTts(introScript(data)).catch(() => {});
   if (editing && editing.id === currentId) showInfo(editing);
 });
 
@@ -136,28 +138,113 @@ $("btnAI").onclick = async () => {
 };
 
 $("btnPreview").onclick = () => {
-  if (speechSynthesis.speaking) return speechSynthesis.cancel();
+  if (previewing) { stopNarration(); previewing = false; $("btnPreview").textContent = "試聽朗讀"; return setHint(""); }
   const s = Object.fromEntries(FIELDS.map((f) => [f, form.elements[f].value.trim()]));
-  speak(introScript(s));
+  previewing = true;
+  $("btnPreview").textContent = "停止試聽";
+  const end = () => { previewing = false; $("btnPreview").textContent = "試聽朗讀"; };
+  narrate(introScript(s), { onStatus: (m) => setHint(m), onProgress: () => setHint("試聽中…"), onEnd: () => { end(); setHint(""); } });
 };
+let previewing = false;
+$("dlgSong").addEventListener("close", () => { if (previewing) { stopNarration(); previewing = false; $("btnPreview").textContent = "試聽朗讀"; } });
 
-// ---------- 語音 ----------
+// ---------- 朗讀 ----------
+// Gemini 自然語音：由本機伺服器呼叫 Gemini TTS 產生音檔（伺服器端有快取）；失敗時自動改用瀏覽器語音
+const ttsCache = new Map();
+function fetchTts(text) {
+  const k = settings.ttsVoice + "\n" + text;
+  if (!ttsCache.has(k)) {
+    const p = fetch("/api/tts", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text, voice: settings.ttsVoice }),
+    }).then(async (r) => {
+      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || "語音合成失敗");
+      return URL.createObjectURL(await r.blob());
+    });
+    p.catch(() => ttsCache.delete(k));
+    ttsCache.set(k, p);
+  }
+  return ttsCache.get(k);
+}
+
+let narration = null; // 目前的朗讀：{ audio } 或 { browser: true }
+
+function narrate(text, { onEnd, onProgress, onStatus } = {}) {
+  stopNarration();
+  const token = {};
+  narration = token;
+  const alive = () => narration === token;
+  const done = () => { if (alive()) { narration = null; onEnd?.(); } };
+  const fallback = (msg) => {
+    if (!alive()) return;
+    token.audio = null;
+    onStatus?.(`⚠ ${msg}，改用瀏覽器語音`);
+    browserSpeak(text, token, done, onProgress);
+  };
+  if (settings.engine !== "gemini") { browserSpeak(text, token, done, onProgress); return; }
+  onStatus?.("準備自然語音中…（第一次約需 5～20 秒）");
+  fetchTts(text).then((url) => {
+    if (!alive()) return;
+    const a = new Audio(url);
+    token.audio = a;
+    a.ontimeupdate = () => { if (a.duration) onProgress?.(a.duration - a.currentTime, a.currentTime / a.duration); };
+    a.onended = done;
+    a.onerror = () => fallback("語音播放失敗");
+    if (!token.paused) a.play().catch(() => fallback("瀏覽器擋下了自動播放"));
+  }).catch((err) => fallback(err.message));
+}
+
+function browserSpeak(text, token, done, onProgress) {
+  token.browser = true;
+  // 分句朗讀：避免 Chrome 長句朗讀到一半被截斷
+  const chunks = text.split(/(?<=[。！？!?；;\n])/).map((c) => c.trim()).filter(Boolean);
+  const cps = 4.2 * settings.rate; // 估計每秒字數
+  let i = 0, spoken = 0;
+  speechSynthesis.cancel();
+  const next = () => {
+    if (narration !== token) return;
+    onProgress?.((text.length - spoken) / cps, spoken / text.length);
+    if (i >= chunks.length) return done();
+    const u = makeUtterance(chunks[i]);
+    u.onend = u.onerror = () => { spoken += chunks[i].length; i++; next(); };
+    speechSynthesis.speak(u);
+  };
+  next();
+}
+
+function stopNarration() {
+  if (narration?.audio) narration.audio.pause();
+  narration = null;
+  speechSynthesis.cancel();
+}
+function pauseNarration() {
+  if (!narration) return;
+  narration.paused = true;
+  if (narration.audio) narration.audio.pause(); else speechSynthesis.pause();
+}
+function resumeNarration() {
+  if (!narration) return;
+  narration.paused = false;
+  if (narration.audio) narration.audio.play(); else speechSynthesis.resume();
+}
+
 function zhVoices() {
   return speechSynthesis.getVoices().filter((v) => /^zh|cmn/i.test(v.lang));
 }
-function speak(text, onend) {
-  speechSynthesis.cancel();
+function makeUtterance(text) {
   const u = new SpeechSynthesisUtterance(text);
   const voices = zhVoices();
-  u.voice = voices.find((v) => v.name === settings.voice) || voices.find((v) => /TW|Hant/i.test(v.lang)) || voices[0] || null;
+  const tw = voices.filter((v) => /TW|Hant/i.test(v.lang));
+  u.voice = voices.find((v) => v.name === settings.voice)
+    || tw.find((v) => /Natural|Online|Google/i.test(v.name)) || tw[0]
+    || voices.find((v) => /Natural|Online|Google/i.test(v.name)) || voices[0] || null;
   u.lang = u.voice?.lang || "zh-TW";
   u.rate = settings.rate;
-  if (onend) u.onend = onend;
-  speechSynthesis.speak(u);
+  return u;
 }
 function fillVoices() {
   const sel = $("setVoice");
-  sel.innerHTML = '<option value="">自動（優先台灣中文）</option>';
+  sel.innerHTML = '<option value="">自動（優先台灣中文自然語音）</option>';
   for (const v of zhVoices()) {
     const o = new Option(`${v.name}（${v.lang}）`, v.name);
     o.selected = v.name === settings.voice;
@@ -169,7 +256,7 @@ speechSynthesis.onvoiceschanged = fillVoices;
 // ---------- 播放器 ----------
 let player = null, playerReady = false, pendingVideo = null;
 let phase = "idle";               // idle | intro | playing | paused | introPaused
-let introTimer = null, introLeft = 0;
+let introTimer = null, introLeft = 0, introMode = "timer", introEndTimer = null, shuffleNext = null;
 
 window.onYouTubeIframeAPIReady = () => {
   player = new YT.Player("player", {
@@ -215,7 +302,8 @@ function setPhase(p) {
 
 function stopIntro() {
   clearInterval(introTimer); introTimer = null;
-  speechSynthesis.cancel();
+  clearTimeout(introEndTimer); introEndTimer = null;
+  stopNarration();
   $("introBox").hidden = true;
 }
 
@@ -231,15 +319,35 @@ function playSong(id, { skipIntro = false } = {}) {
   else startVideo();
 }
 
+function setIntroStatus(text, remainFrac) {
+  $("introStatus").textContent = text;
+  if (remainFrac != null) $("introBar").style.width = `${Math.max(0, Math.min(1, remainFrac)) * 100}%`;
+}
+
 function startIntro(s) {
   const text = introScript(s);
   $("introText").textContent = text;
   $("introBox").hidden = false;
-  introLeft = settings.seconds;
-  updateCountdown();
   setPhase("intro");
-  if (settings.speak) speak(text, () => { if (phase === "intro" && introLeft > 3) { introLeft = 3; updateCountdown(); } });
-  runIntroTimer();
+  if (settings.speak) {
+    // 朗讀模式：唸完才放歌
+    introMode = "narrate";
+    let note = "";
+    setIntroStatus("朗讀簡介中，唸完後開始播放", 1);
+    narrate(text, {
+      onStatus: (m) => { if (m.startsWith("⚠")) note = m + "。"; setIntroStatus(m); },
+      onProgress: (remain, frac) => setIntroStatus(`${note}朗讀中，約 ${Math.max(1, Math.ceil(remain))} 秒後開始播放`, 1 - frac),
+      onEnd: () => {
+        setIntroStatus("即將開始播放…", 0);
+        introEndTimer = setTimeout(() => { stopIntro(); startVideo(); }, 1500);
+      },
+    });
+  } else {
+    introMode = "timer";
+    introLeft = settings.seconds;
+    updateCountdown();
+    runIntroTimer();
+  }
 }
 
 function runIntroTimer() {
@@ -252,8 +360,17 @@ function runIntroTimer() {
 }
 
 function updateCountdown() {
-  $("introSec").textContent = Math.max(0, introLeft);
-  $("introBar").style.width = `${Math.max(0, introLeft) / settings.seconds * 100}%`;
+  setIntroStatus(`${Math.max(0, introLeft)} 秒後開始播放`, introLeft / settings.seconds);
+}
+
+// 歌曲播放時先把下一首的語音準備好，換歌時不用等
+function prefetchNext() {
+  if (!settings.intro || !settings.speak || settings.engine !== "gemini") return;
+  if (settings.loop === "shuffle" && songs.length > 1) {
+    do { shuffleNext = songs[Math.floor(Math.random() * songs.length)].id; } while (shuffleNext === currentId);
+  }
+  const s = songs.find((x) => x.id === (settings.loop === "shuffle" ? shuffleNext : nextId(1)));
+  if (s && s.id !== currentId) fetchTts(introScript(s)).catch(() => {});
 }
 
 function startVideo() {
@@ -262,11 +379,15 @@ function startVideo() {
   if (!vid) { $("phase").textContent = "⚠ 沒有有效的 YouTube 連結"; return; }
   setPhase("playing");
   if (playerReady) player.loadVideoById(vid); else pendingVideo = vid;
+  prefetchNext();
 }
 
 function nextId(step = 1) {
   if (!songs.length) return null;
   if (settings.loop === "shuffle" && songs.length > 1) {
+    if (step > 0 && shuffleNext && shuffleNext !== currentId && songs.some((s) => s.id === shuffleNext)) {
+      const id = shuffleNext; shuffleNext = null; return id;
+    }
     let pick; do { pick = songs[Math.floor(Math.random() * songs.length)]; } while (pick.id === currentId);
     return pick.id;
   }
@@ -286,8 +407,13 @@ function onSongEnd(failed = false) {
 
 $("btnPlay").onclick = () => {
   if (phase === "idle") return playSong(currentId || songs[0]?.id);
-  if (phase === "intro") { clearInterval(introTimer); speechSynthesis.pause(); setPhase("introPaused"); }
-  else if (phase === "introPaused") { speechSynthesis.resume(); runIntroTimer(); setPhase("intro"); }
+  if (phase === "intro") {
+    if (introMode === "timer") clearInterval(introTimer); else pauseNarration();
+    setPhase("introPaused");
+  } else if (phase === "introPaused") {
+    if (introMode === "timer") runIntroTimer(); else resumeNarration();
+    setPhase("intro");
+  }
   else if (phase === "playing") player.pauseVideo();
   else if (phase === "paused") player.playVideo();
 };
@@ -300,7 +426,7 @@ const bindCheck = (el, key, after) => { $(el).checked = settings[key]; $(el).onc
 $("loopMode").value = settings.loop;
 $("loopMode").onchange = () => { settings.loop = $("loopMode").value; saveSettings(); };
 bindCheck("optIntro", "intro");
-bindCheck("optSpeak", "speak", () => { if (!settings.speak) speechSynthesis.cancel(); });
+bindCheck("optSpeak", "speak");
 bindCheck("optVideo", "video", () => $("videoWrap").classList.toggle("show", settings.video));
 $("videoWrap").classList.toggle("show", settings.video);
 
@@ -313,12 +439,15 @@ async function refreshKeyStatus() {
 }
 $("btnSettings").onclick = () => {
   $("setSeconds").value = settings.seconds; $("setRate").value = settings.rate; $("setKey").value = "";
+  $("setEngine").value = settings.engine; $("setTtsVoice").value = settings.ttsVoice;
   fillVoices(); refreshKeyStatus(); $("dlgSettings").showModal();
 };
 $("dlgSettings").addEventListener("close", async () => {
   settings.seconds = Math.min(180, Math.max(10, Number($("setSeconds").value) || 60));
   settings.rate = Number($("setRate").value);
   settings.voice = $("setVoice").value;
+  settings.engine = $("setEngine").value;
+  settings.ttsVoice = $("setTtsVoice").value;
   saveSettings();
   const key = $("setKey").value.trim();
   if (key) await fetch("/api/config", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ apiKey: key }) });
