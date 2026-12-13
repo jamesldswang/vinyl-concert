@@ -30,7 +30,23 @@ button, select, input, textarea { font: inherit; color: inherit; }
 .corner.bl { bottom: -3px; left: -3px; transform: scaleY(-1); }
 .corner.br { bottom: -3px; right: -3px; transform: scale(-1, -1); }
 
-main { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr clamp(280px, 24vw, 360px); gap: 14px; }
+main {
+  position: relative; flex: 1; min-height: 0; display: grid; gap: 14px;
+  grid-template-columns: 1fr clamp(280px, 24vw, 360px); transition: grid-template-columns .45s ease, gap .45s;
+}
+main.collapsed { grid-template-columns: 1fr 0px; gap: 0; }
+main.collapsed .list { padding: 0; border-width: 0; outline: 0; overflow: hidden; }
+
+/* 曲目收放按鈕：貼在客廳右邊框上的黃銅小把手 */
+.list-toggle {
+  position: absolute; z-index: 12; top: 50%; right: calc(clamp(280px, 24vw, 360px) + 14px); transform: translate(50%, -50%);
+  width: 26px; height: 64px; padding: 0; border-radius: 6px; font: 700 18px/1 Georgia, serif;
+  background: linear-gradient(90deg, #e6c58a, #a9824a); border: 1.5px solid #6b4c22; color: #2c1d0f; box-shadow: 0 3px 8px #0007;
+  transition: right .45s ease, transform .45s;
+}
+.list-toggle:hover { background: linear-gradient(90deg, #f0d39a, #b98f52); }
+.list-toggle:active { transform: translate(50%, -50%); }
+main.collapsed .list-toggle { right: 0; transform: translate(-6px, -50%); }
 
 /* ---------- 按鈕 ---------- */
 button {
@@ -126,7 +142,7 @@ button.primary:hover { background: #5a3e29; }
 
 /* ---------- 客廳插畫＋動態效果 ---------- */
 .room {
-  position: relative; z-index: 1; flex: 1; min-height: 120px; margin-top: -70px;
+  position: relative; z-index: 1; flex: 1; min-height: 120px; margin-top: -70px; container-type: size;
   -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 110px);
   mask-image: linear-gradient(to bottom, transparent 0, #000 110px);
 }
@@ -138,6 +154,53 @@ button.primary:hover { background: #5a3e29; }
   mask-image: linear-gradient(to right, transparent 0, #000 4%, #000 96%, transparent 100%);
 }
 .fx { position: absolute; pointer-events: none; }
+
+/* 收起曲目時：插畫靠左（最多佔 72% 寬），右邊延伸牆面地板，擺上琴葉榕、吊燈、象棋桌與凳子
+   --ih / --iw：插畫的高與寬（以 .room 為容器計算） */
+.room { --ih: min(100cqh, calc(100cqw * .72 * 994 / 1702)); --iw: calc(var(--ih) * 1702 / 994); --mid: calc((100cqw + var(--iw)) / 2); }
+.room-img { z-index: 1; }
+main.collapsed .room-img {
+  left: 0; transform: none; min-width: 0; height: var(--ih);
+  -webkit-mask-image: linear-gradient(to right, #000 0, #000 93%, transparent 100%), linear-gradient(to bottom, transparent 0, #000 14%);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(to right, #000 0, #000 93%, transparent 100%), linear-gradient(to bottom, transparent 0, #000 14%);
+  mask-composite: intersect;
+}
+.side-wall, .side-props, .side-plant, .side-lamp, .side-cord, .side-glow { display: none; }
+main.collapsed .side-wall {
+  display: block; position: absolute; inset: 0; z-index: 0;
+  background: linear-gradient(180deg, #354033 0%, #3b4638 60%, #2c2a1f calc(100cqh - var(--ih) * .235), #1f170f calc(100cqh - var(--ih) * .225), #7a4a28 calc(100cqh - var(--ih) * .222), #6a3d1f 90%, #5a3418 100%);
+}
+main.collapsed .side-wall::after { /* 地板木紋 */
+  content: ""; position: absolute; left: 0; right: 0; top: calc(100cqh - var(--ih) * .222); bottom: 0;
+  background: repeating-linear-gradient(180deg, transparent 0 2.6cqh, #00000028 2.6cqh calc(2.6cqh + 1px)),
+              repeating-linear-gradient(90deg, transparent 0 18cqh, #00000018 18cqh calc(18cqh + 1px));
+}
+/* 交界處的琴葉榕：遮住插畫右緣 */
+main.collapsed .side-plant {
+  display: block; position: absolute; z-index: 3; bottom: .5cqh; height: calc(var(--ih) * .74); width: calc(var(--ih) * .74 * 220 / 440);
+  left: calc(var(--iw) * .965); transform: translateX(-50%); filter: brightness(.82) sepia(.1); pointer-events: none;
+}
+/* 象棋桌上方的吊燈：燈線一路接到天花板 */
+main.collapsed .side-cord {
+  display: block; position: absolute; z-index: 3; top: 0; left: var(--mid); width: 2px; transform: translateX(-50%);
+  height: calc(99cqh - var(--ih) * .47); background: #1d140c; pointer-events: none;
+}
+main.collapsed .side-lamp {
+  display: block; position: absolute; z-index: 3; top: calc(99cqh - var(--ih) * .48); left: var(--mid); transform: translateX(-50%);
+  width: calc(var(--ih) * .2); height: calc(var(--ih) * .2 * 90 / 200); pointer-events: none;
+}
+main.collapsed .side-glow {
+  display: block; position: absolute; z-index: 2; top: calc(99cqh - var(--ih) * .42); left: var(--mid); transform: translateX(-50%);
+  height: calc(var(--ih) * .5); width: calc(var(--ih) * .75);
+  background: radial-gradient(ellipse 45% 55% at 50% 8%, #ffd69a66 0, #ffc87822 45%, transparent 72%);
+  mix-blend-mode: screen; pointer-events: none; animation: lamp 8s ease-in-out infinite;
+}
+main.collapsed .side-props {
+  display: block; position: absolute; z-index: 2; bottom: 1cqh; left: var(--mid); transform: translateX(-50%);
+  height: calc(var(--ih) * .44); width: calc(var(--ih) * .44 * 520 / 360);
+  filter: brightness(.88) sepia(.08); pointer-events: none;
+}
 
 /* 檯燈光暈 */
 .lampglow {
@@ -223,6 +286,16 @@ button.primary:hover { background: #5a3e29; }
 .controls select { background: var(--paper); color: var(--ink); border: 1px solid var(--brass); border-radius: 4px; padding: 4px 6px; }
 .controls input[type=checkbox] { accent-color: var(--label); }
 
+/* 播放列收放把手 */
+.controls .bar-toggle {
+  position: absolute; left: 50%; top: 0; transform: translate(-50%, -100%);
+  width: 70px; height: 22px; padding: 0; border-radius: 8px 8px 0 0; font-size: 14px; line-height: 1;
+  border-bottom: 0; box-shadow: 0 -2px 6px #0006;
+}
+.controls .bar-toggle:active { transform: translate(-50%, -100%); }
+.stage.bar-collapsed .controls { padding: 0; border-top-width: 0; height: 0; }
+.stage.bar-collapsed .controls > :not(.bar-toggle) { display: none; }
+
 /* ---------- 右：今晚曲目（米色紙卡） ---------- */
 .list {
   min-height: 0; overflow: auto; background: #f8efdc;
@@ -278,6 +351,9 @@ dialog textarea { resize: vertical; line-height: 1.7; font-family: var(--serif);
 @media (max-width: 860px) {
   .frame { inset: 4px; padding: 8px; }
   main { grid-template-columns: 1fr; grid-template-rows: 1fr 34%; }
+  main.collapsed { grid-template-columns: 1fr; grid-template-rows: 1fr 0px; }
+  .list-toggle, main.collapsed .list-toggle { top: auto; bottom: calc(34% + 7px); right: 50%; transform: translate(50%, 50%) rotate(90deg); }
+  main.collapsed .list-toggle { bottom: 4px; }
   .stage-head { padding-left: 56px; padding-right: 56px; }
   .now-area { flex-direction: column; }
   .video-wrap.show { width: 100%; }

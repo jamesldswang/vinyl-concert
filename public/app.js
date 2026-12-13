@@ -593,6 +593,28 @@ function drawBoards() {
 
 }
 
+// ---------- 今晚曲目收放 ----------
+function applyListCollapsed() {
+  const c = !!settings.listCollapsed;
+  document.querySelector("main").classList.toggle("collapsed", c);
+  $("btnList").innerHTML = c ? "&lt;" : "&gt;";
+  $("btnList").title = c ? "展開今晚曲目" : "收起今晚曲目";
+  $("btnList").setAttribute("aria-expanded", !c);
+}
+$("btnList").onclick = () => { settings.listCollapsed = !settings.listCollapsed; saveSettings(); applyListCollapsed(); };
+applyListCollapsed();
+
+// ---------- 播放列收放 ----------
+function applyBarCollapsed() {
+  const c = !!settings.barCollapsed;
+  $("stage").classList.toggle("bar-collapsed", c);
+  $("btnBar").textContent = c ? "▴" : "▾";
+  $("btnBar").title = c ? "展開播放列" : "收起播放列";
+  $("btnBar").setAttribute("aria-expanded", !c);
+}
+$("btnBar").onclick = () => { settings.barCollapsed = !settings.barCollapsed; saveSettings(); applyBarCollapsed(); };
+applyBarCollapsed();
+
 // ---------- 啟動 ----------
 drawBoards();
 setPhase("idle");
