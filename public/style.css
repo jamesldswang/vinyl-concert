@@ -242,6 +242,11 @@ main.collapsed .room-img {
 .controls label { display: flex; align-items: center; gap: 6px; color: #e8dcc4; font-size: 14px; }
 .controls select { background: var(--paper); color: var(--ink); border: 1px solid var(--brass); border-radius: 4px; padding: 4px 6px; }
 .controls input[type=checkbox] { accent-color: var(--label); }
+.controls .bright input[type=range] { width: 110px; accent-color: var(--brass); }
+.controls .bright span { min-width: 3.2em; font-variant-numeric: tabular-nums; }
+
+/* 亮度遮罩：疊在最上層、不攔滑鼠；彈出的對話框在 top layer，不受影響 */
+#dimmer { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; z-index: 9999; }
 
 /* 播放列收放把手 */
 .controls .bar-toggle {

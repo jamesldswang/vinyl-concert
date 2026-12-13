@@ -10,6 +10,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC = path.join(here, "public");
 const CONFIG = path.join(here, "config.json");
 const PORT = Number(process.env.PORT) || 5178;
+const VERSION = JSON.parse(fs.readFileSync(path.join(here, "package.json"), "utf8")).version;
 
 const MIME = {
   ".html": "text/html; charset=utf-8",
@@ -184,7 +185,7 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (url.pathname === "/api/config") {
-    if (req.method === "GET") return sendJson(res, 200, { hasKey: !!geminiKey() });
+    if (req.method === "GET") return sendJson(res, 200, { hasKey: !!geminiKey(), version: VERSION });
     if (req.method === "POST") {
       const { apiKey } = await readBody(req).catch(() => ({}));
       const cfg = readConfig();

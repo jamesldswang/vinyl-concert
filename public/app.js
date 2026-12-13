@@ -17,7 +17,7 @@ const HEADER_ALIASES = {
 
 // ---------- 資料 ----------
 let songs = load("vinyl.songs", []);
-let settings = Object.assign({ seconds: 60, rate: 1, voice: "", engine: "gemini", ttsVoice: "Kore", loop: "none", intro: true, speak: true, video: false },
+let settings = Object.assign({ seconds: 60, rate: 1, voice: "", engine: "gemini", ttsVoice: "Kore", loop: "none", intro: true, speak: true, video: false, bright: 100 },
   load("vinyl.settings", {}));
 
 function load(key, fallback) {
@@ -453,10 +453,21 @@ bindCheck("optSpeak", "speak");
 bindCheck("optVideo", "video", () => $("videoWrap").classList.toggle("show", settings.video));
 $("videoWrap").classList.toggle("show", settings.video);
 
+// 亮度：用半透明黑色遮罩調暗整個畫面（含影片），晚上比較不刺眼
+function applyBright() {
+  $("optBright").value = settings.bright;
+  $("brightVal").textContent = settings.bright + "%";
+  $("dimmer").style.opacity = (100 - settings.bright) / 100;
+}
+$("optBright").oninput = () => { settings.bright = Number($("optBright").value); applyBright(); };
+$("optBright").onchange = saveSettings;
+applyBright();
+
 // ---------- 設定 ----------
 async function refreshKeyStatus() {
   try {
     const d = await (await fetch("/api/config")).json();
+    $("appVersion").textContent = d.version ? `黑膠音樂會 v${d.version}` : "";
     $("keyStatus").textContent = d.hasKey ? "✔ 已設定 API 金鑰，可使用 AI 產生簡介。" : "尚未設定金鑰：AI 產生簡介無法使用，但可手動填寫簡介。";
   } catch { $("keyStatus").textContent = "（未連到本機伺服器，請用 start.bat 開啟）"; }
 }
