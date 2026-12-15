@@ -227,14 +227,11 @@ main.collapsed .room-img {
 .steam { width: 2.4%; height: 9%; overflow: visible; }
 .steam.s1 { left: 41.9%; top: 71.5%; }
 .steam.s2 { left: 46%; top: 68.9%; }
-.steam.s4 { left: 46.76%; top: 77.55%; } /* 前面那杯 */
 .steam.s3 { left: 48.5%; top: 70.9%; } /* 茶壺嘴 */
 .steam path { fill: none; stroke: #fff8ec; stroke-width: 3; stroke-linecap: round; opacity: 0; animation: steam 3.4s ease-in-out infinite; }
 .steam path:nth-child(2) { animation-delay: -1.7s; }
 .steam.s2 path { animation-delay: -.8s; }
 .steam.s2 path:nth-child(2) { animation-delay: -2.5s; }
-.steam.s4 path { animation-delay: -2.1s; }
-.steam.s4 path:nth-child(2) { animation-delay: -.4s; }
 .steam.s3 path { animation-delay: -1.3s; animation-duration: 3s; }
 .steam.s3 path:nth-child(2) { animation-delay: -2.9s; }
 @keyframes steam { 0% { opacity: 0; transform: translateY(6px); } 35% { opacity: .5; } 100% { opacity: 0; transform: translateY(-18px); } }

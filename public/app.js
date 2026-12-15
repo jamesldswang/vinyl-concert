@@ -526,21 +526,22 @@ function prefetchNext() {
   if (s && s.id !== currentId) fetchTts(introScript(s), scriptLang(s)).catch(() => {});
 }
 
-function startVideo() {
+const VIDEO_RETRIES = 2;   // 影片 20 秒還沒開始播：自動重新載入，最多 2 次
+function startVideo(retry = 0) {
   const s = current();
   const vid = videoId(s?.youtube);
   if (!vid) { $("phase").textContent = tr("noLink"); return; }
   setPhase("playing");
-  showLoading(4, tr("loadVideo"));
-  if (playerReady) player.loadVideoById(vid); else pendingVideo = vid;
-  prefetchNext();
-  watchAutoplay(vid);
+  showLoading(4, retry ? tr("videoRetry", { n: retry, max: VIDEO_RETRIES }) : tr("loadVideo"));
+  if (playerReady) { if (retry) player.stopVideo(); player.loadVideoById(vid); } else pendingVideo = vid;
+  if (!retry) prefetchNext();
+  watchAutoplay(vid, retry);
 }
 
 // 簡介念完後是程式自動開始播歌，瀏覽器有時會擋下（畫面寫播放中，影片卻沒動）。
 // 6 秒後檢查一次：沒在播就明確提示，按 ▶ 即可開始（按鍵是使用者操作，瀏覽器會放行）
 let autoplayTimer = null, slowVideoTimer = null;
-function watchAutoplay(vid) {
+function watchAutoplay(vid, retry = 0) {
   clearTimeout(autoplayTimer);
   autoplayTimer = setTimeout(() => {
     if (phase !== "playing" || !playerReady) return;
@@ -552,10 +553,11 @@ function watchAutoplay(vid) {
     $("phase").textContent = tr("autoplayBlocked");
     $("btnPlay").classList.add("nudge");
   }, 6000);
-  // 一直在緩衝（網路慢）：20 秒後收起載入條，請使用者按 ▶ 再試
+  // 一直在緩衝（網路慢）：20 秒後自動重新載入；重試幾次還不行，才收起載入條請使用者按 ▶ 再試
   clearTimeout(slowVideoTimer);
   slowVideoTimer = setTimeout(() => {
     if (phase !== "playing" || !playerReady || player.getPlayerState?.() === YT.PlayerState.PLAYING || $("loading").hidden) return;
+    if (retry < VIDEO_RETRIES && videoId(current()?.youtube) === vid) return startVideo(retry + 1);
     hideLoading(true);
     player.pauseVideo?.();
     setPhase("paused");

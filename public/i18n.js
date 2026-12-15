@@ -128,6 +128,7 @@ const T = {
   errNext: ["⚠ {m}，3 秒後換下一首", "⚠ {m}，3 秒后换下一首", "⚠ {m}; next song in 3 s"],
   noLink: ["⚠ 沒有有效的 YouTube 連結", "⚠ 没有有效的 YouTube 链接", "⚠ No valid YouTube link"],
   autoplayBlocked: ["⏸ 瀏覽器擋下自動播放，請按 ▶ 開始", "⏸ 浏览器拦截了自动播放，请按 ▶ 开始", "⏸ Autoplay was blocked — press ▶ to start"],
+  videoRetry: ["影片載入太久，自動重新載入（第 {n}/{max} 次）… ", "视频载入太久，自动重新载入（第 {n}/{max} 次）… ", "Video is slow — reloading (try {n}/{max})… "],
   videoSlow: ["⏸ 影片載入太久，請按 ▶ 再試", "⏸ 视频载入太久，请按 ▶ 再试", "⏸ The video took too long — press ▶ to retry"],
   readingIntro: ["朗讀簡介中，唸完後開始播放", "朗读简介中，念完后开始播放", "Reading the intro; the song starts afterwards"],
   readingLeft: ["朗讀中，約 {n} 秒後開始播放", "朗读中，约 {n} 秒后开始播放", "Reading… the song starts in about {n}s"],
