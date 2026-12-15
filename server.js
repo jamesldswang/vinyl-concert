@@ -66,14 +66,26 @@ function pcmToWav(pcm, rate = 24000, channels = 1) {
   return Buffer.concat([h, pcm]);
 }
 
+// Gemini 語音的免費額度（每天次數）用完時，記住恢復時間；在那之前不再呼叫，直接回報，前端改用瀏覽器語音
+let ttsQuotaUntil = 0;
+class QuotaError extends Error { constructor(retrySec) { super("quota"); this.retrySec = retrySec; } }
+function retrySeconds(d) {
+  const delay = d.error?.details?.find((x) => x.retryDelay)?.retryDelay;   // 例如 "12692s"
+  if (delay) return Math.ceil(parseFloat(delay));
+  const m = String(d.error?.message || "").match(/retry in\s+(?:(\d+)h)?(?:(\d+)m)?(?:([\d.]+)s)?/i);
+  if (m && (m[1] || m[2] || m[3])) return (+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + Math.ceil(+m[3] || 0);
+  return 3600;
+}
+
 async function synthesize(text, voice, lang = "zh-TW") {
   const TTS_STYLE = TTS_STYLES[lang] || TTS_STYLES["zh-TW"];
   const key = geminiKey();
   if (!key) throw new Error("尚未設定 Gemini API 金鑰");
   const file = path.join(TTS_CACHE, crypto.createHash("sha1").update(`${voice}\n${TTS_STYLE}${text}`).digest("hex") + ".wav");
   if (fs.existsSync(file)) return fs.readFileSync(file);
+  if (Date.now() < ttsQuotaUntil) throw new QuotaError(Math.ceil((ttsQuotaUntil - Date.now()) / 1000));
 
-  let lastErr = "";
+  let lastErr = "", quotaSec = 0;
   for (const model of ttsModels()) {
     let r;
     try {
@@ -92,13 +104,18 @@ async function synthesize(text, voice, lang = "zh-TW") {
     }
     const d = await r.json().catch(() => ({}));
     const data = d.candidates?.[0]?.content?.parts?.find((p) => p.inlineData)?.inlineData;
-    if (!r.ok || !data) { lastErr = d.error?.message || `${model} 沒有回傳語音`; continue; }
+    if (!r.ok || !data) {
+      lastErr = d.error?.message || `${model} 沒有回傳語音`;
+      if (r.status === 429 && /quota/i.test(lastErr)) quotaSec = Math.max(quotaSec, retrySeconds(d));
+      continue;
+    }
     let audio = Buffer.from(data.data, "base64");
     if (!/wav/i.test(data.mimeType)) audio = pcmToWav(audio, Number(data.mimeType.match(/rate=(\d+)/)?.[1]) || 24000);
     fs.mkdirSync(TTS_CACHE, { recursive: true });
     fs.writeFileSync(file, audio);
     return audio;
   }
+  if (quotaSec) { ttsQuotaUntil = Date.now() + quotaSec * 1000; throw new QuotaError(quotaSec); }
   throw new Error(`語音合成失敗：${lastErr}`);
 }
 
@@ -210,6 +227,7 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(200, { "Content-Type": "audio/wav", "Content-Length": audio.length });
       res.end(audio);
     } catch (err) {
+      if (err instanceof QuotaError) return sendJson(res, 429, { error: "quota", quota: true, retrySec: err.retrySec });
       sendJson(res, 500, { error: err?.message || String(err) });
     }
     return;

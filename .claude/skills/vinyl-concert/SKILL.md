@@ -36,6 +36,8 @@ description: 維護「黑膠音樂會」（D:\Personal_Git\vinyl-concert，本�
 
 ## 播放注意事項
 
+- 隨機播放用 `pickShuffle()`：`played`（localStorage `vinyl.played`，這一輪播過的歌）全部播完才重置；新一輪先避開 `history` 最後約半份清單的歌。`history` 是這次開網頁的播放順序，「上一首」在隨機模式照它往回走（`playSong(id, {back:true})`）。
+
 - 簡介念完後由程式自動 `loadVideoById`，瀏覽器可能擋下自動播放（影片狀態停在 -1 未開始，畫面卻寫「播放中」）。`watchAutoplay()` 在 6 秒後檢查，沒在播就切成暫停、提示「瀏覽器擋下自動播放，請按 ▶ 開始」並讓 ▶ 閃爍；按 ▶ 會 `unMute()` + `playVideo()`。
 - 測試播放可用 Chrome DevTools Protocol（無頭 Chrome `--remote-debugging-port`），讀 `phase`、`player.getPlayerState()`、`player.getCurrentTime()`；加 `--autoplay-policy=document-user-activation-required` 並用程式呼叫 `playSong()` 可重現被擋的情況。
 
@@ -58,6 +60,7 @@ description: 維護「黑膠音樂會」（D:\Personal_Git\vinyl-concert，本�
 ## 語音朗讀注意事項
 
 - Gemini TTS 的風格指示和稿子是串成同一段文字送出的（`TTS_STYLES[lang] + text`）。繁中那句不要改，改了既有快取全部失效。中文指示曾被模型當成稿子念出來，所以 `TTS_STYLE` 用英文，並以 `TRANSCRIPT:` 標出稿子。改動時要維持這個格式。
+- Gemini 語音免費額度（gemini-2.5-flash-tts 每天約 10 次）用完時回 429 quota：伺服器記在 `ttsQuotaUntil`，期間不再呼叫 Gemini（快取照用），`/api/tts` 回 `{quota:true, retrySec}`；前端顯示 `ttsQuota` 短訊息並改用瀏覽器語音。
 - 改了 `TTS_STYLE` 或聲音，快取會自動失效、重新產生（會花額度）。
 - 模型依序嘗試 `config.ttsModel`（預設 `gemini-3.8-flash-tts`）→ `gemini-2.5-flash-preview-tts`。
 

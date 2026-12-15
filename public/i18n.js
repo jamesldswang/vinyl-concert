@@ -115,6 +115,9 @@ const T = {
   ttsBlocked: ["瀏覽器擋下了自動播放", "浏览器拦截了自动播放", "The browser blocked autoplay"],
   ttsTimeout: ["自然語音超過 {n} 秒還沒好（會在背景繼續準備，下次就快了）", "自然语音超过 {n} 秒还没好（会在后台继续准备，下次就快了）", "Natural voice not ready after {n}s (still preparing in the background; faster next time)"],
   ttsFailed: ["語音合成失敗", "语音合成失败", "Speech synthesis failed"],
+  ttsQuota: ["Gemini 語音今天的免費額度用完了（約 {t}後恢復）", "Gemini 语音今天的免费额度用完了（约 {t}后恢复）", "Today's free Gemini voice quota is used up (back in about {t})"],
+  durHM: ["{h} 小時 {m} 分", "{h} 小时 {m} 分", "{h} h {m} min"],
+  durM: ["{m} 分鐘", "{m} 分钟", "{m} min"],
 
   errLink: ["連結無效", "链接无效", "Invalid link"],
   errPlayer: ["播放器錯誤", "播放器错误", "Player error"],

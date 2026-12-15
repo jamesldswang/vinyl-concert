@@ -96,7 +96,8 @@ const isOn = (s) => s.enabled !== false;
 // 語言篩選：只顯示、只播放符合的歌（"" 全部，"none" 未分類）
 const matchLang = (s) => !settings.langFilter || (settings.langFilter === "none" ? !s.lang : s.lang === settings.langFilter);
 const inPool = (s) => isOn(s) && matchLang(s);
-const firstOn = () => songs.find(inPool)?.id;
+// 開始播放的第一首：隨機模式也隨機挑（沒播過的優先），否則從清單第一首有勾選的開始
+const firstOn = () => settings.loop === "shuffle" && songs.filter(inPool).length > 1 ? pickShuffle(songs.filter(inPool)) : songs.find(inPool)?.id;
 
 function visibleSongs(q = $("search").value.trim().toLowerCase()) {
   return songs.filter((s) => matchLang(s) && (!q || [s.title, s.singer, s.composer, s.lyricist].join(" ").toLowerCase().includes(q)));
@@ -229,6 +230,7 @@ $("dlgSong").addEventListener("close", () => { if (previewing) { stopNarration()
 // ---------- 朗讀 ----------
 // Gemini 自然語音：由本機伺服器呼叫 Gemini TTS 產生音檔（伺服器端有快取）；失敗時自動改用瀏覽器語音
 const ttsCache = new Map();
+const fmtWait = (sec) => { const h = Math.floor(sec / 3600), m = Math.max(1, Math.round((sec % 3600) / 60)); return h ? tr("durHM", { h, m }) : tr("durM", { m }); };
 function fetchTts(text, lang = "zh-TW") {
   const k = settings.ttsVoice + "\n" + lang + "\n" + text;
   if (!ttsCache.has(k)) {
@@ -236,7 +238,12 @@ function fetchTts(text, lang = "zh-TW") {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ text, voice: settings.ttsVoice, lang }),
     }).then(async (r) => {
-      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || tr("ttsFailed"));
+      if (!r.ok) {
+        const d = await r.json().catch(() => ({}));
+        if (d.quota) throw new Error(tr("ttsQuota", { t: fmtWait(d.retrySec) }));
+        const m = String(d.error || tr("ttsFailed"));
+        throw new Error(m.length > 120 ? m.slice(0, 120) + "…" : m);   // 原始錯誤太長時截短
+      }
       return URL.createObjectURL(await r.blob());
     });
     p.catch(() => ttsCache.delete(k));
@@ -425,12 +432,34 @@ function stopIntro() {
   $("introBox").hidden = true;
 }
 
-function playSong(id, { skipIntro = false } = {}) {
+// ---------- 隨機播放：同一輪裡還沒播過的歌優先 ----------
+// played：這一輪已經播過的歌（存在 localStorage，關掉網頁再開也接著算）；全部播過一輪才重新開始
+// history：這次開網頁後的播放順序，給「上一首」往回走
+let played = JSON.parse(localStorage.getItem("vinyl.played") || "[]");
+const history = [];
+const savePlayed = () => localStorage.setItem("vinyl.played", JSON.stringify(played));
+function pickShuffle(pool) {
+  let left = pool.filter((s) => s.id !== currentId && !played.includes(s.id));
+  if (!left.length) {   // 這一輪都播過了：重新開始，但不要馬上又是剛播的那首
+    played = currentId ? [currentId] : []; savePlayed();
+    left = pool.filter((s) => s.id !== currentId);
+  }
+  // 新一輪剛開始時，上一輪最後播的那幾首（約半份清單）先往後排，避免很快又聽到
+  const recent = history.slice(-Math.floor(pool.length / 2));
+  const fresh = left.filter((s) => !recent.includes(s.id));
+  if (fresh.length) left = fresh;
+  return left[Math.floor(Math.random() * left.length)]?.id ?? null;
+}
+
+function playSong(id, { skipIntro = false, back = false } = {}) {
   const s = songs.find((x) => x.id === id);
   if (!s) return;
   stopIntro();
   if (playerReady) player.stopVideo();
   currentId = id;
+  if (!played.includes(id)) { played.push(id); savePlayed(); }
+  if (back) history.length = history.lastIndexOf(id) + 1;
+  else if (history[history.length - 1] !== id) { history.push(id); if (history.length > 200) history.shift(); }
   renderList();
   showInfo(s);
   if (settings.intro && !skipIntro) startIntro(s);
@@ -491,7 +520,7 @@ function prefetchNext() {
   if (!settings.intro || !settings.speak || settings.engine !== "gemini") return;
   const pool = songs.filter(inPool);
   if (settings.loop === "shuffle" && pool.length > 1) {
-    do { shuffleNext = pool[Math.floor(Math.random() * pool.length)].id; } while (shuffleNext === currentId);
+    shuffleNext = pickShuffle(pool);
   }
   const s = songs.find((x) => x.id === (settings.loop === "shuffle" ? shuffleNext : nextId(1)));
   if (s && s.id !== currentId) fetchTts(introScript(s), scriptLang(s)).catch(() => {});
@@ -539,11 +568,15 @@ function nextId(step = 1) {
   const pool = songs.filter(inPool);
   if (!pool.length) return null;
   if (settings.loop === "shuffle" && pool.length > 1) {
-    if (step > 0 && shuffleNext && shuffleNext !== currentId && pool.some((s) => s.id === shuffleNext)) {
+    if (step < 0) {   // 上一首：照這次實際播放的順序往回走
+      const i = history.lastIndexOf(currentId);
+      for (let k = i - 1; k >= 0; k--) if (pool.some((s) => s.id === history[k])) return history[k];
+      return null;
+    }
+    if (shuffleNext && shuffleNext !== currentId && !played.includes(shuffleNext) && pool.some((s) => s.id === shuffleNext)) {
       const id = shuffleNext; shuffleNext = null; return id;
     }
-    let pick; do { pick = pool[Math.floor(Math.random() * pool.length)]; } while (pick.id === currentId);
-    return pick.id;
+    return pickShuffle(pool);
   }
   // 依清單順序往前／往後找下一首有勾選的歌
   const n = songs.length;
@@ -579,7 +612,7 @@ $("btnPlay").onclick = () => {
   else if (phase === "paused") { player.unMute?.(); player.playVideo(); }
 };
 $("btnNext").onclick = () => { const id = nextId(1) ?? firstOn(); if (id) playSong(id); };
-$("btnPrev").onclick = () => { const id = nextId(-1); if (id) playSong(id); };
+$("btnPrev").onclick = () => { const id = nextId(-1); if (id) playSong(id, { back: settings.loop === "shuffle" }); };
 $("btnSkip").onclick = () => { stopIntro(); startVideo(); };
 
 // ---------- 選項 ----------
