@@ -45,20 +45,27 @@ function tr(key, vars = {}) {
   return str;
 }
 const langName = (code) => LANG_NAMES[code]?.[UI_INDEX[settings.uiLang] ?? 0] || "";
+const langShort = (code) => LANG_SHORT[code]?.[UI_INDEX[settings.uiLang] ?? 0] || "";
 const introLangName = (code) => (INTRO_LANGS.find(([c]) => c === code) || [, code])[1];
 
-// CSV 或舊資料裡的語言文字（例如「英文」「English」「國語」）轉成代碼
+// CSV 或舊資料裡的語言文字（例如「英文」「English」「國語」，或舊版的 zh-TW、繁中、粵語）轉成代碼
+const OLD_ZH = ["zh-TW", "zh-CN", "yue"];
 function parseLang(v) {
-  v = String(v || "").trim();
+  v = String(v || "").trim().replace(/\s*[（(].*$/, "");   // 「英文（English）」只看括號前面
   if (!v) return "";
   if (SONG_LANGS.includes(v)) return v;
+  if (OLD_ZH.includes(v)) return "zh";
   const low = v.toLowerCase();
-  for (const c of SONG_LANGS) if (LANG_NAMES[c].some((x) => x.toLowerCase() === low)) return c;
-  const extra = { 國語: "zh-TW", 華語: "zh-TW", 中文: "zh-TW", 繁體中文: "zh-TW", 华语: "zh-CN", 国语: "zh-CN", 普通话: "zh-CN", 简体中文: "zh-CN", 英語: "en", 英语: "en",
-    日語: "ja", 日语: "ja", 韓語: "ko", 韩语: "ko", 閩南語: "nan", 台灣話: "nan", 廣東話: "yue", 广东话: "yue",
-    chinese: "zh-TW", english: "en", japanese: "ja", korean: "ko", cantonese: "yue", taiwanese: "nan" };
+  for (const c of SONG_LANGS) if ([...LANG_NAMES[c], ...LANG_SHORT[c]].some((x) => x.toLowerCase().replace(/\s*[（(].*$/, "") === low)) return c;
+  const extra = { 國語: "zh", 華語: "zh", 华语: "zh", 国语: "zh", 普通话: "zh", 繁中: "zh", 簡中: "zh", 简中: "zh", 繁體中文: "zh", 简体中文: "zh",
+    粵語: "zh", 粤语: "zh", 廣東話: "zh", 广东话: "zh", 英語: "en", 英语: "en", 日語: "ja", 日语: "ja", 韓語: "ko", 韩语: "ko",
+    閩南語: "nan", 台灣話: "nan", chinese: "zh", mandarin: "zh", cantonese: "zh", english: "en", japanese: "ja", korean: "ko", taiwanese: "nan" };
   return extra[v] || extra[low] || "other";
 }
+// 舊版存的繁中／簡中／粵語，一律改成「中文」
+for (const s of songs) if (OLD_ZH.includes(s.lang)) s.lang = "zh";
+if (OLD_ZH.includes(settings.langFilter)) settings.langFilter = "zh";
+localStorage.setItem("vinyl.songs", JSON.stringify(songs));
 
 // 這首歌的簡介用哪個語言：跟介面、跟歌曲的語言分類，或指定一種
 function introLangFor(s) {
@@ -66,7 +73,8 @@ function introLangFor(s) {
   if (v === "song") {
     const l = s?.lang;
     if (INTRO_TEMPLATES[l]) return l;
-    if (l === "nan" || l === "yue") return "zh-TW";
+    if (l === "zh") return settings.uiLang === "zh-CN" ? "zh-CN" : "zh-TW";   // 中文歌：繁簡跟介面
+    if (l === "nan") return "zh-TW";
     return settings.uiLang;
   }
   return INTRO_TEMPLATES[v] ? v : settings.uiLang;
@@ -110,7 +118,7 @@ function renderList() {
     pick.addEventListener("click", (e) => e.stopPropagation());
     pick.addEventListener("change", () => { s.enabled = pick.checked; saveSongs(); });
     li.querySelector(".t").textContent = s.title;
-    li.querySelector(".s").textContent = [s.singer, s.year, langName(s.lang)].filter(Boolean).join(" · ") || "—";
+    li.querySelector(".s").textContent = [s.singer, s.year, langShort(s.lang)].filter(Boolean).join(" · ") || "—";
     li.addEventListener("click", (e) => {
       const op = e.target.dataset?.op;
       if (!op) return playSong(s.id);
@@ -392,7 +400,7 @@ function showInfo(s) {
   $("nowLyricist").textContent = s.lyricist || "—";
   $("nowSinger").textContent = s.singer || "—";
   $("nowYear").textContent = s.year || "—";
-  $("nowLang").textContent = langName(s.lang) || "—";
+  $("nowLang").textContent = langShort(s.lang) || "—";
   $("nowBg").textContent = s.background || "";
   document.title = `♪ ${s.title} — ${tr("appTitle")}`;
 }
@@ -705,7 +713,9 @@ $("dlgSettings").addEventListener("close", async () => {
   }
 });
 // 介面語言一換就套用（不用等按「完成」）
-$("setUiLang").onchange = () => { settings.uiLang = $("setUiLang").value; saveSettings(); applyI18n(); refreshKeyStatus(); };
+const setUiLang = (v) => { settings.uiLang = v; saveSettings(); applyI18n(); };
+$("setUiLang").onchange = () => { setUiLang($("setUiLang").value); refreshKeyStatus(); };
+$("uiLangQuick").onchange = () => setUiLang($("uiLangQuick").value);
 const postJson = (url, body) => fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then((r) => r.json());
 $("btnClearKey").onclick = async () => {
   await fetch("/api/config", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
@@ -737,8 +747,8 @@ function parseCsv(text) {
   return rows.filter((r) => r.some((c) => c.trim() !== ""));
 }
 
-// 語言欄存成繁中名稱（例如「英文」），匯入時中英文名稱或代碼都認得
-const buildCsv = () => [CSV_HEADERS.join(","), ...songs.map((s) => [...FIELDS.map((f) => csvEscape(f === "lang" ? LANG_NAMES[s.lang]?.[0] ?? "" : s[f])), isOn(s) ? "是" : "否"].join(","))].join("\r\n");
+// 語言欄存成短名稱（例如「中文」「英文」），匯入時中英文名稱或代碼都認得
+const buildCsv = () => [CSV_HEADERS.join(","), ...songs.map((s) => [...FIELDS.map((f) => csvEscape(f === "lang" ? LANG_SHORT[s.lang]?.[0] ?? "" : s[f])), isOn(s) ? "是" : "否"].join(","))].join("\r\n");
 const CSV_NAME = "黑膠音樂會歌單.csv";
 
 $("btnExport").onclick = () => {
@@ -874,6 +884,7 @@ function applyI18n() {
   fillSelect(form.elements.lang, [["", tr("fLangNone")], ...SONG_LANGS.map((c) => [c, langName(c)])], form.elements.lang.value);
   fillSelect($("langFilter"), [["", tr("allLangs")], ...SONG_LANGS.map((c) => [c, langName(c)]), ["none", tr("noLang")]], settings.langFilter);
   fillSelect($("setUiLang"), UI_LANGS, settings.uiLang);
+  fillSelect($("uiLangQuick"), UI_LANGS.map(([c, n]) => [c, "🌐 " + n]), settings.uiLang);
   fillSelect($("setIntroLang"), [["ui", tr("introLangUi")], ["song", tr("introLangSong")], ...INTRO_LANGS], $("setIntroLang").value || settings.introLang);
   fillSelect($("setTtsVoice"), TTS_VOICES.map(([v, g, k]) => [v, `${v} — ${tr(g)}・${tr(k)}`]), $("setTtsVoice").value || settings.ttsVoice);
   fillVoices();

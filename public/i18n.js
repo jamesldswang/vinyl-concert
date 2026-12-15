@@ -2,22 +2,22 @@
 // 介面支援繁中、簡中、英文；簡介（AI 稿子與朗讀）另外支援日文、韓文。
 "use strict";
 
-const UI_LANGS = [["zh-TW", "繁體中文"], ["zh-CN", "简体中文"], ["en", "English"]];
+const UI_LANGS = [["zh-TW", "繁中"], ["zh-CN", "简中"], ["en", "English"]];
 const UI_INDEX = { "zh-TW": 0, "zh-CN": 1, en: 2 };
 // 簡介可用的語言（顯示用原文名稱）
 const INTRO_LANGS = [["zh-TW", "繁體中文"], ["zh-CN", "简体中文"], ["en", "English"], ["ja", "日本語"], ["ko", "한국어"]];
-// 歌曲的語言分類
-const SONG_LANGS = ["zh-TW", "zh-CN", "en", "ja", "ko", "nan", "yue", "other"];
+// 歌曲的語言分類：繁體、簡體、粵語都算「中文」；其他語言後面附上該語言自己的寫法
+const SONG_LANGS = ["zh", "en", "ja", "ko", "nan", "other"];
 const LANG_NAMES = {
-  "zh-TW": ["繁中", "繁中", "Trad. Chinese"],
-  "zh-CN": ["簡中", "简中", "Simp. Chinese"],
-  en: ["英文", "英文", "English"],
-  ja: ["日文", "日文", "Japanese"],
-  ko: ["韓文", "韩文", "Korean"],
-  nan: ["台語", "台语", "Taiwanese"],
-  yue: ["粵語", "粤语", "Cantonese"],
+  zh: ["中文", "中文", "Chinese (中文)"],
+  en: ["英文（English）", "英文（English）", "English"],
+  ja: ["日文（日本語）", "日文（日本語）", "Japanese (日本語)"],
+  ko: ["韓文（한국어）", "韩文（한국어）", "Korean (한국어)"],
+  nan: ["台語（Tâi-gí）", "台语（Tâi-gí）", "Taiwanese (Tâi-gí)"],
   other: ["其他", "其他", "Other"],
 };
+// 清單、正在播放、CSV 用的短名稱（去掉括號裡的說明）
+const LANG_SHORT = { zh: ["中文", "中文", "Chinese"], en: ["英文", "英文", "English"], ja: ["日文", "日文", "Japanese"], ko: ["韓文", "韩文", "Korean"], nan: ["台語", "台语", "Taiwanese"], other: ["其他", "其他", "Other"] };
 
 const T = {
   appTitle: ["黑膠音樂會", "黑胶音乐会", "Vinyl Concert"],

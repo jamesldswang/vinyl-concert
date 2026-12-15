@@ -111,7 +111,7 @@ const INTRO_SCHEMA = {
     year: { type: "STRING", description: "發行年份，不確定則留空字串" },
     background: { type: "STRING", description: "歌曲背景重點，100 字內" },
     script: { type: "STRING", description: "主持人口吻的一分鐘朗讀稿" },
-    language: { type: "STRING", enum: ["zh-TW", "zh-CN", "en", "ja", "ko", "nan", "yue", "other"], description: "這首歌演唱的語言：zh-TW 國語（台灣）、zh-CN 國語（中國）、en 英文、ja 日文、ko 韓文、nan 台語、yue 粵語、other 其他" },
+    language: { type: "STRING", enum: ["zh", "en", "ja", "ko", "nan", "other"], description: "這首歌演唱的語言：zh 中文（國語、粵語都算）、en 英文、ja 日文、ko 韓文、nan 台語、other 其他" },
   },
   required: ["composer", "lyricist", "singer", "year", "background", "script", "language"],
   propertyOrdering: ["composer", "lyricist", "singer", "year", "background", "script", "language"],

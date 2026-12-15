@@ -13,7 +13,7 @@ description: 維護「黑膠音樂會」（D:\Personal_Git\vinyl-concert，本�
 |------|------|
 | `server.js` | Node 內建 http 伺服器（不用 Express），埠 5178，只聽 127.0.0.1。路由：`/api/intro`（Gemini 產生簡介，結構化輸出）、`/api/tts`（Gemini 語音合成）、`/api/config`（GET 回傳 `hasKey`、`version`、`csvFolder`；POST 存金鑰）、`/api/csv-folder`（POST 改歌單資料夾）、`/api/csv/list`、`/api/csv/file?name=`（GET 讀原始位元組、POST `{text}` 存檔並加 BOM）、其餘為 `public/` 靜態檔 |
 | `public/index.html` | 版面：外框、標題與齒輪選單、正在播放、客廳場景、播放列、今晚曲目、對話框（編輯歌曲、設定）、亮度遮罩 `#dimmer` |
-| `public/i18n.js` | 多語言文字：`T`（介面字串，每個 key 是［繁中, 簡中, 英文］）、`UI_LANGS`、`INTRO_LANGS`（簡介可用：zh-TW、zh-CN、en、ja、ko）、`SONG_LANGS`／`LANG_NAMES`（歌曲語言分類，含 nan 台語、yue 粵語、other）、`INTRO_TEMPLATES`（沒有簡介稿時自動組成的開場白，每種簡介語言一個）。在 `app.js` 之前載入 |
+| `public/i18n.js` | 多語言文字：`T`（介面字串，每個 key 是［繁中, 簡中, 英文］）、`UI_LANGS`、`INTRO_LANGS`（簡介可用：zh-TW、zh-CN、en、ja、ko）、`SONG_LANGS`／`LANG_NAMES`／`LANG_SHORT`（歌曲語言分類：zh 中文〔繁簡粵都算〕、en、ja、ko、nan 台語、other；`LANG_NAMES` 是選單用、附該語言自己的寫法，`LANG_SHORT` 是清單與 CSV 用的短名稱）、`INTRO_TEMPLATES`（沒有簡介稿時自動組成的開場白，每種簡介語言一個）。在 `app.js` 之前載入 |
 | `public/app.js` | 全部前端邏輯，用 `// ---------- 區塊 ----------` 分段：資料、清單、編輯、朗讀、播放器、選項、設定、CSV、齒輪選單、收放 |
 | `public/style.css` | 復古海報風格，外框與今晚曲目為暗色系（夜間不刺眼）；客廳動態效果（唱片轉、真空管亮、喇叭震、茶杯冒煙、燈光、灰塵）用百分比定位在 `room.jpg` 上 |
 | `public/img/room.jpg` | 寫實客廳照（2456×944）。牆上經文畫（以賽亞書 60:19）的暗胡桃木畫框約在 x 1856–2060、y 79–344；左牆天燈照片畫框 x 600–900、y 75–265；左音箱頂上的基督像立式相框約 x 58–166、y 392–551（底邊斜率 27/160，與音箱正面上緣平行；該上緣在 x70→230 由 y570 升到 543）；象棋已改成白棋身紅／黑字；三杯茶是洛神花茶（深紅色）；茶几上有三片隨意交疊的淡色、不規則形花生薄煎餅（約 x 1136–1246、y 850–895，其中一片缺角，花生碎集中在右端）與三顆各自小包裝的橘紅色金棗（茶几右後方桌角約 x 1458–1515、y 843–878）。使用者同意把自己的照片放進公開 repo |
@@ -49,7 +49,9 @@ description: 維護「黑膠音樂會」（D:\Personal_Git\vinyl-concert，本�
 
 - 介面文字一律用 `tr("key", {參數})` 取，新增字串要在 `i18n.js` 的 `T` 補齊三種語言；HTML 用 `data-i18n`（文字）、`data-i18n-html`、`data-i18n-title`、`data-i18n-ph`（placeholder）、`data-i18n-label`（簡介框標題，CSS 用 `attr(data-label)`）。`applyI18n()` 重套全部文字並重建下拉選單。
 - 設定：`settings.uiLang`（介面）、`settings.introLang`（"ui" 跟介面、"song" 跟歌曲分類、或指定代碼）、`settings.langFilter`（今晚曲目篩選，"" 全部、"none" 未分類）。
-- 歌曲欄位 `lang`（代碼）；`introLang` 記錄 AI 稿子的語言：手寫稿不標、一律照用；有標且跟這次簡介語言不同時，改用 `INTRO_TEMPLATES` 自動組成。CSV「語言」欄存繁中名稱，匯入用 `parseLang()` 認中英文名稱或代碼。
+- 介面語言有兩個選單：畫面左上角 `#uiLangQuick` 和設定裡的 `#setUiLang`，都走 `setUiLang()`，由 `applyI18n()` 同步。
+- 舊版代碼 zh-TW／zh-CN／yue 在載入時（`OLD_ZH`）自動轉成 zh；中文歌的簡介語言跟介面（簡中介面用簡中，其他用繁中）。
+- 歌曲欄位 `lang`（代碼）；`introLang` 記錄 AI 稿子的語言：手寫稿不標、一律照用；有標且跟這次簡介語言不同時，改用 `INTRO_TEMPLATES` 自動組成。CSV「語言」欄存 `LANG_SHORT` 的繁中短名稱（例如「中文」「英文」），匯入用 `parseLang()` 認中英文名稱或代碼。
 - 語言篩選也決定播放範圍：`inPool` = 有勾選且符合篩選；全選只影響目前顯示的歌。
 - 伺服器：`/api/intro` 收 `lang`，`systemPrompt(lang)` 指定寫作語言與長度，回傳多一個 `language`；`/api/tts` 收 `lang`，用 `TTS_STYLES[lang]` 換口音。
 

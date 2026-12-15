@@ -340,6 +340,13 @@ main.collapsed .room-img {
 .list-head input[type=search] { flex: 1; min-width: 0; background: #140c06; color: var(--l-text); border: 1px solid #6b4c22; border-radius: 4px; padding: 6px 10px; }
 .list-head input[type=search]::placeholder { color: #7d6548; }
 #count { color: var(--l-soft); font-size: 13px; white-space: nowrap; }
+/* 左上角的介面語言切換 */
+.stage-head .ui-lang {
+  position: absolute; left: 18px; top: 16px; z-index: 11;
+  background: #00000045; color: var(--cream); border: 1px solid var(--brass); border-radius: 999px;
+  padding: 5px 10px; font-size: 13px; cursor: pointer;
+}
+.stage-head .ui-lang option { background: #2a170b; color: var(--cream); }
 .list-head .lang-filter { flex: none; max-width: 120px; background: #140c06; color: var(--l-text); border: 1px solid #6b4c22; border-radius: 4px; padding: 5px 4px; font-size: 13px; }
 #songList { list-style: none; padding: 0; margin: 0; counter-reset: track; }
 #songList li {
