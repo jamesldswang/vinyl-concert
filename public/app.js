@@ -2,8 +2,8 @@
 "use strict";
 
 const $ = (id) => document.getElementById(id);
-const FIELDS = ["title", "youtube", "composer", "lyricist", "singer", "year", "background", "intro"];
-const CSV_HEADERS = ["歌名", "YouTube連結", "作曲", "作詞", "演唱者", "年份", "背景", "簡介稿", "播放"];
+const FIELDS = ["title", "youtube", "composer", "lyricist", "singer", "year", "lang", "background", "intro"];
+const CSV_HEADERS = ["歌名", "YouTube連結", "作曲", "作詞", "演唱者", "年份", "語言", "背景", "簡介稿", "播放"];
 const HEADER_ALIASES = {
   title: ["歌名", "title", "歌曲", "song"],
   youtube: ["youtube連結", "youtube", "連結", "url", "link"],
@@ -11,13 +11,14 @@ const HEADER_ALIASES = {
   lyricist: ["作詞", "lyricist"],
   singer: ["演唱者", "演唱", "singer", "artist"],
   year: ["年份", "year"],
+  lang: ["語言", "语言", "language", "lang"],
   background: ["背景", "background"],
   intro: ["簡介稿", "簡介", "intro", "script"],
 };
 
 // ---------- 資料 ----------
 let songs = load("vinyl.songs", []);
-let settings = Object.assign({ seconds: 60, rate: 1, voice: "", engine: "gemini", ttsVoice: "Kore", loop: "none", intro: true, speak: true, video: false, disco: false, bright: 100 },
+let settings = Object.assign({ seconds: 60, rate: 1, voice: "", engine: "gemini", ttsVoice: "Kore", loop: "none", intro: true, speak: true, video: false, disco: false, bright: 100, uiLang: "zh-TW", introLang: "ui", langFilter: "" },
   load("vinyl.settings", {}));
 
 function load(key, fallback) {
@@ -35,75 +36,118 @@ function videoId(url) {
   return m ? m[1] : null;
 }
 
-function introScript(s) {
-  if (s.intro && s.intro.trim()) return s.intro.trim();
-  const ok = (v) => v && v !== "不詳";
-  let t = `接下來要為大家播放的是，${ok(s.singer) ? s.singer + "演唱的" : ""}〈${s.title}〉。`;
-  if (ok(s.lyricist) && ok(s.composer) && s.lyricist === s.composer) t += `這首歌由${s.composer}包辦詞曲。`;
-  else if (ok(s.lyricist) || ok(s.composer))
-    t += `這首歌${ok(s.lyricist) ? "由" + s.lyricist + "作詞" : ""}${ok(s.lyricist) && ok(s.composer) ? "、" : ""}${ok(s.composer) ? (ok(s.lyricist) ? "" : "由") + s.composer + "作曲" : ""}。`;
-  if (s.year) t += `發行於${s.year}年。`;
-  if (s.background) t += s.background.trim().replace(/([^。！？])$/, "$1。");
-  t += "現在，就讓我們放下唱針，一起來聆聽。";
-  return t;
+// ---------- 語言 ----------
+// 介面文字：T 表裡依介面語言取字，{名稱} 換成參數
+function tr(key, vars = {}) {
+  const row = T[key];
+  let str = row ? row[UI_INDEX[settings.uiLang] ?? 0] ?? row[0] : key;
+  for (const [k, v] of Object.entries(vars)) str = str.replaceAll(`{${k}}`, v);
+  return str;
 }
+const langName = (code) => LANG_NAMES[code]?.[UI_INDEX[settings.uiLang] ?? 0] || "";
+const introLangName = (code) => (INTRO_LANGS.find(([c]) => c === code) || [, code])[1];
+
+// CSV 或舊資料裡的語言文字（例如「英文」「English」「國語」）轉成代碼
+function parseLang(v) {
+  v = String(v || "").trim();
+  if (!v) return "";
+  if (SONG_LANGS.includes(v)) return v;
+  const low = v.toLowerCase();
+  for (const c of SONG_LANGS) if (LANG_NAMES[c].some((x) => x.toLowerCase() === low)) return c;
+  const extra = { 國語: "zh-TW", 華語: "zh-TW", 中文: "zh-TW", 繁體中文: "zh-TW", 华语: "zh-CN", 国语: "zh-CN", 普通话: "zh-CN", 简体中文: "zh-CN", 英語: "en", 英语: "en",
+    日語: "ja", 日语: "ja", 韓語: "ko", 韩语: "ko", 閩南語: "nan", 台灣話: "nan", 廣東話: "yue", 广东话: "yue",
+    chinese: "zh-TW", english: "en", japanese: "ja", korean: "ko", cantonese: "yue", taiwanese: "nan" };
+  return extra[v] || extra[low] || "other";
+}
+
+// 這首歌的簡介用哪個語言：跟介面、跟歌曲的語言分類，或指定一種
+function introLangFor(s) {
+  const v = settings.introLang;
+  if (v === "song") {
+    const l = s?.lang;
+    if (INTRO_TEMPLATES[l]) return l;
+    if (l === "nan" || l === "yue") return "zh-TW";
+    return settings.uiLang;
+  }
+  return INTRO_TEMPLATES[v] ? v : settings.uiLang;
+}
+
+// 自己寫的稿子（沒標語言）照用；AI 產生的稿子有標語言，跟這次要的語言不同時，改用欄位自動組成
+function introScript(s, lang = introLangFor(s)) {
+  if (s.intro && s.intro.trim() && (!s.introLang || s.introLang === lang)) return s.intro.trim();
+  return INTRO_TEMPLATES[lang](s);
+}
+// 稿子實際的語言（給語音用）
+const scriptLang = (s, lang = introLangFor(s)) => (s.intro && s.intro.trim() && s.introLang) ? s.introLang : lang;
 
 // ---------- 清單 ----------
 let currentId = null;
 
 // 有勾選的歌才會被自動播放（上一首／下一首／循環／隨機）
 const isOn = (s) => s.enabled !== false;
-const firstOn = () => songs.find(isOn)?.id;
+// 語言篩選：只顯示、只播放符合的歌（"" 全部，"none" 未分類）
+const matchLang = (s) => !settings.langFilter || (settings.langFilter === "none" ? !s.lang : s.lang === settings.langFilter);
+const inPool = (s) => isOn(s) && matchLang(s);
+const firstOn = () => songs.find(inPool)?.id;
+
+function visibleSongs(q = $("search").value.trim().toLowerCase()) {
+  return songs.filter((s) => matchLang(s) && (!q || [s.title, s.singer, s.composer, s.lyricist].join(" ").toLowerCase().includes(q)));
+}
 
 function renderList() {
   const q = $("search").value.trim().toLowerCase();
   const ol = $("songList");
   ol.innerHTML = "";
-  const shown = songs.filter((s) => !q || [s.title, s.singer, s.composer, s.lyricist].join(" ").toLowerCase().includes(q));
+  const shown = visibleSongs(q);
   for (const s of shown) {
     const li = document.createElement("li");
     li.className = (s.id === currentId ? "current " : "") + (isOn(s) ? "" : "off");
-    li.innerHTML = `<input type="checkbox" class="pick" title="勾選＝要播放"><div><div class="t"></div><div class="s"></div></div>
-      <div class="ops"><button data-op="up" title="上移">↑</button><button data-op="down" title="下移">↓</button>
-      <button data-op="edit" title="編輯">✎</button><button data-op="del" title="刪除">✕</button></div>`;
+    li.innerHTML = `<input type="checkbox" class="pick" title="${tr("pickTitle")}"><div><div class="t"></div><div class="s"></div></div>
+      <div class="ops"><button data-op="up" title="${tr("moveUp")}">↑</button><button data-op="down" title="${tr("moveDown")}">↓</button>
+      <button data-op="edit" title="${tr("edit")}">✎</button><button data-op="del" title="${tr("del")}">✕</button></div>`;
     const pick = li.querySelector(".pick");
     pick.checked = isOn(s);
     pick.addEventListener("click", (e) => e.stopPropagation());
     pick.addEventListener("change", () => { s.enabled = pick.checked; saveSongs(); });
     li.querySelector(".t").textContent = s.title;
-    li.querySelector(".s").textContent = [s.singer, s.year].filter(Boolean).join(" · ") || "—";
+    li.querySelector(".s").textContent = [s.singer, s.year, langName(s.lang)].filter(Boolean).join(" · ") || "—";
     li.addEventListener("click", (e) => {
       const op = e.target.dataset?.op;
       if (!op) return playSong(s.id);
       e.stopPropagation();
       const i = songs.indexOf(s);
       if (op === "edit") openEditor(s);
-      if (op === "del" && confirm(`刪除「${s.title}」？`)) { songs.splice(i, 1); saveSongs(); }
+      if (op === "del" && confirm(tr("confirmDel", { t: s.title }))) { songs.splice(i, 1); saveSongs(); }
       if (op === "up" && i > 0) { [songs[i - 1], songs[i]] = [songs[i], songs[i - 1]]; saveSongs(); }
       if (op === "down" && i < songs.length - 1) { [songs[i + 1], songs[i]] = [songs[i], songs[i + 1]]; saveSongs(); }
     });
     ol.appendChild(li);
   }
-  const on = songs.filter(isOn).length;
-  $("count").textContent = on === songs.length ? `${songs.length} 首` : `播放 ${on} / ${songs.length} 首`;
-  $("checkAll").checked = songs.length > 0 && on === songs.length;
-  $("checkAll").indeterminate = on > 0 && on < songs.length;
+  const pool = songs.filter(matchLang), on = pool.filter(isOn).length;
+  $("count").textContent = on === pool.length ? tr("countAll", { n: pool.length }) : tr("countOn", { on, n: pool.length });
+  const vis = shown.filter(isOn).length;
+  $("checkAll").checked = shown.length > 0 && vis === shown.length;
+  $("checkAll").indeterminate = vis > 0 && vis < shown.length;
   $("emptyHint").hidden = songs.length > 0;
 }
+// 全選只影響目前顯示的歌（有語言篩選或搜尋時，其他歌不動）
 $("checkAll").addEventListener("change", () => {
-  for (const s of songs) s.enabled = $("checkAll").checked;
+  for (const s of visibleSongs()) s.enabled = $("checkAll").checked;
   saveSongs();
 });
+$("langFilter").addEventListener("change", () => { settings.langFilter = $("langFilter").value; saveSettings(); renderList(); });
 $("search").addEventListener("input", renderList);
 
 // ---------- 編輯 ----------
 let editing = null;
+let formIntroLang = "";   // 表單裡簡介稿的語言：AI 產生時記下，手寫的稿子不標
 const form = $("songForm");
 
 function openEditor(song) {
   editing = song || null;
-  $("dlgTitle").textContent = song ? "編輯歌曲" : "新增歌曲";
+  $("dlgTitle").textContent = tr(song ? "dlgEdit" : "dlgAdd");
   for (const f of FIELDS) form.elements[f].value = song?.[f] ?? "";
+  formIntroLang = song?.introLang || "";
   setHint("");
   $("dlgSong").showModal();
 }
@@ -111,42 +155,51 @@ $("btnAdd").onclick = () => openEditor(null);
 
 $("dlgSong").addEventListener("close", () => {
   if ($("dlgSong").returnValue !== "save") return;
-  const data = Object.fromEntries(FIELDS.map((f) => [f, form.elements[f].value.trim()]));
+  const data = formData();
   if (editing) Object.assign(editing, data);
   else songs.push({ id: newId(), ...data });
   saveSongs();
   // 先在背景把這首的簡介語音準備好
-  if (settings.engine === "gemini" && settings.speak) fetchTts(introScript(data)).catch(() => {});
+  if (settings.engine === "gemini" && settings.speak) fetchTts(introScript(data), scriptLang(data)).catch(() => {});
   if (editing && editing.id === currentId) showInfo(editing);
   // 順便問要不要存進歌單資料夾（直接覆寫，不再另外確認）
-  if (confirm(`已${editing ? "更新" : "新增"}「${data.title}」。\n\n要同時存進歌單資料夾的「${CSV_NAME}」嗎？`)) saveToFolder();
+  if (confirm(tr(editing ? "savedAskEdit" : "savedAskAdd", { t: data.title, f: CSV_NAME }))) saveToFolder();
 });
 
 form.addEventListener("submit", (e) => {
   if (e.submitter?.value === "save" && !videoId(form.elements.youtube.value)) {
     e.preventDefault();
-    setHint("YouTube 連結看起來不對，請貼上影片網址。", true);
+    setHint(tr("badLink"), true);
   }
 });
+
+function formData() {
+  const d = Object.fromEntries(FIELDS.map((f) => [f, form.elements[f].value.trim()]));
+  d.introLang = d.intro ? formIntroLang : "";
+  return d;
+}
 
 function setHint(msg, err) { $("aiHint").textContent = msg; $("aiHint").className = "hint" + (err ? " err" : ""); }
 
 $("btnAI").onclick = async () => {
   const title = form.elements.title.value.trim();
-  if (!title) return setHint("請先填歌名。", true);
-  setHint("AI 正在整理資料並撰寫一分鐘簡介…");
+  if (!title) return setHint(tr("needTitle"), true);
+  setHint(tr("aiWorking"));
+  const lang = introLangFor({ lang: form.elements.lang.value });
   $("btnAI").disabled = true;
   try {
     const r = await fetch("/api/intro", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ title, singer: form.elements.singer.value.trim(), youtube: form.elements.youtube.value.trim() }),
+      body: JSON.stringify({ title, singer: form.elements.singer.value.trim(), youtube: form.elements.youtube.value.trim(), lang }),
     });
     const d = await r.json();
-    if (!r.ok) throw new Error(d.error || "產生失敗");
+    if (!r.ok) throw new Error(d.error || tr("aiFailed"));
     for (const f of ["composer", "lyricist", "singer", "year", "background"])
       if (!form.elements[f].value.trim() && d[f]) form.elements[f].value = d[f];
+    if (!form.elements.lang.value && SONG_LANGS.includes(d.language)) form.elements.lang.value = d.language;
     form.elements.intro.value = d.script;
-    setHint(`完成（約 ${d.script.length} 字）。AI 可能出錯，請核對作詞作曲等資料後再儲存。`);
+    formIntroLang = lang;
+    setHint(tr("aiDone", { n: d.script.length, lang: introLangName(lang) }));
   } catch (err) {
     setHint(err.message, true);
   } finally {
@@ -155,27 +208,27 @@ $("btnAI").onclick = async () => {
 };
 
 $("btnPreview").onclick = () => {
-  if (previewing) { stopNarration(); previewing = false; $("btnPreview").textContent = "試聽朗讀"; return setHint(""); }
-  const s = Object.fromEntries(FIELDS.map((f) => [f, form.elements[f].value.trim()]));
+  if (previewing) { stopNarration(); previewing = false; $("btnPreview").textContent = tr("preview"); return setHint(""); }
+  const s = formData();
   previewing = true;
-  $("btnPreview").textContent = "停止試聽";
-  const end = () => { previewing = false; $("btnPreview").textContent = "試聽朗讀"; };
-  narrate(introScript(s), { onStatus: (m) => setHint(m), onProgress: () => setHint("試聽中…"), onEnd: () => { end(); setHint(""); } });
+  $("btnPreview").textContent = tr("stopPreview");
+  const end = () => { previewing = false; $("btnPreview").textContent = tr("preview"); };
+  narrate(introScript(s), { lang: scriptLang(s), onStatus: (m) => setHint(m), onProgress: () => setHint(tr("previewing")), onEnd: () => { end(); setHint(""); } });
 };
 let previewing = false;
-$("dlgSong").addEventListener("close", () => { if (previewing) { stopNarration(); previewing = false; $("btnPreview").textContent = "試聽朗讀"; } });
+$("dlgSong").addEventListener("close", () => { if (previewing) { stopNarration(); previewing = false; $("btnPreview").textContent = tr("preview"); } });
 
 // ---------- 朗讀 ----------
 // Gemini 自然語音：由本機伺服器呼叫 Gemini TTS 產生音檔（伺服器端有快取）；失敗時自動改用瀏覽器語音
 const ttsCache = new Map();
-function fetchTts(text) {
-  const k = settings.ttsVoice + "\n" + text;
+function fetchTts(text, lang = "zh-TW") {
+  const k = settings.ttsVoice + "\n" + lang + "\n" + text;
   if (!ttsCache.has(k)) {
     const p = fetch("/api/tts", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text, voice: settings.ttsVoice }),
+      body: JSON.stringify({ text, voice: settings.ttsVoice, lang }),
     }).then(async (r) => {
-      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || "語音合成失敗");
+      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || tr("ttsFailed"));
       return URL.createObjectURL(await r.blob());
     });
     p.catch(() => ttsCache.delete(k));
@@ -186,7 +239,7 @@ function fetchTts(text) {
 
 let narration = null; // 目前的朗讀：{ audio } 或 { browser: true }
 
-function narrate(text, { onEnd, onProgress, onStatus } = {}) {
+function narrate(text, { lang = "zh-TW", onEnd, onProgress, onStatus } = {}) {
   stopNarration();
   const token = {};
   narration = token;
@@ -195,35 +248,35 @@ function narrate(text, { onEnd, onProgress, onStatus } = {}) {
   const fallback = (msg) => {
     if (!alive()) return;
     token.audio = null;
-    onStatus?.(`⚠ ${msg}，改用瀏覽器語音`);
-    browserSpeak(text, token, done, onProgress);
+    onStatus?.(tr("ttsFallback", { m: msg }));
+    browserSpeak(text, token, done, onProgress, lang);
   };
-  if (settings.engine !== "gemini") { browserSpeak(text, token, done, onProgress); return; }
-  onStatus?.("準備自然語音中…（第一次約需 10～60 秒）");
+  if (settings.engine !== "gemini") { browserSpeak(text, token, done, onProgress, lang); return; }
+  onStatus?.(tr("ttsPreparing"));
   const TTS_WAIT = 90;
-  Promise.race([fetchTts(text), new Promise((_, no) => setTimeout(() => no(new Error(`自然語音超過 ${TTS_WAIT} 秒還沒好（會在背景繼續準備，下次就快了）`)), TTS_WAIT * 1000))]).then((url) => {
+  Promise.race([fetchTts(text, lang), new Promise((_, no) => setTimeout(() => no(new Error(tr("ttsTimeout", { n: TTS_WAIT }))), TTS_WAIT * 1000))]).then((url) => {
     if (!alive()) return;
     const a = new Audio(url);
     token.audio = a;
     a.ontimeupdate = () => { if (a.duration) onProgress?.(a.duration - a.currentTime, a.currentTime / a.duration); };
     a.onended = done;
-    a.onerror = () => fallback("語音播放失敗");
-    if (!token.paused) a.play().catch(() => fallback("瀏覽器擋下了自動播放"));
+    a.onerror = () => fallback(tr("ttsPlayFail"));
+    if (!token.paused) a.play().catch(() => fallback(tr("ttsBlocked")));
   }).catch((err) => fallback(err.message));
 }
 
-function browserSpeak(text, token, done, onProgress) {
+function browserSpeak(text, token, done, onProgress, lang = "zh-TW") {
   token.browser = true;
   // 分句朗讀：避免 Chrome 長句朗讀到一半被截斷
-  const chunks = text.split(/(?<=[。！？!?；;\n])/).map((c) => c.trim()).filter(Boolean);
-  const cps = 4.2 * settings.rate; // 估計每秒字數
+  const chunks = text.split(/(?<=[。！？!?；;\n]|\.\s)/).map((c) => c.trim()).filter(Boolean);
+  const cps = ({ en: 14, ja: 7, ko: 7 }[lang] || 4.2) * settings.rate; // 估計每秒字數
   let i = 0, spoken = 0;
   speechSynthesis.cancel();
   const next = () => {
     if (narration !== token) return;
     onProgress?.((text.length - spoken) / cps, spoken / text.length);
     if (i >= chunks.length) return done();
-    const u = makeUtterance(chunks[i]);
+    const u = makeUtterance(chunks[i], lang);
     u.onend = u.onerror = () => { spoken += chunks[i].length; i++; next(); };
     speechSynthesis.speak(u);
   };
@@ -246,24 +299,28 @@ function resumeNarration() {
   if (narration.audio) narration.audio.play(); else speechSynthesis.resume();
 }
 
-function zhVoices() {
-  return speechSynthesis.getVoices().filter((v) => /^zh|cmn/i.test(v.lang));
+// 瀏覽器語音：依語言挑聲音（中文再分台灣／中國）
+const VOICE_LANG = { "zh-TW": /^(zh|cmn)/i, "zh-CN": /^(zh|cmn)/i, en: /^en/i, ja: /^ja/i, ko: /^ko/i };
+function voicesFor(lang) {
+  const vs = speechSynthesis.getVoices().filter((v) => (VOICE_LANG[lang] || VOICE_LANG["zh-TW"]).test(v.lang));
+  const prefer = { "zh-TW": /TW|Hant/i, "zh-CN": /CN|Hans/i }[lang];
+  return prefer ? [...vs.filter((v) => prefer.test(v.lang)), ...vs.filter((v) => !prefer.test(v.lang))] : vs;
 }
-function makeUtterance(text) {
+function makeUtterance(text, lang = "zh-TW") {
   const u = new SpeechSynthesisUtterance(text);
-  const voices = zhVoices();
-  const tw = voices.filter((v) => /TW|Hant/i.test(v.lang));
-  u.voice = voices.find((v) => v.name === settings.voice)
-    || tw.find((v) => /Natural|Online|Google/i.test(v.name)) || tw[0]
-    || voices.find((v) => /Natural|Online|Google/i.test(v.name)) || voices[0] || null;
-  u.lang = u.voice?.lang || "zh-TW";
+  const voices = voicesFor(lang);
+  const natural = (v) => /Natural|Online|Google/i.test(v.name);
+  u.voice = voices.find((v) => v.name === settings.voice) || voices.find(natural) || voices[0] || null;
+  u.lang = u.voice?.lang || lang;
   u.rate = settings.rate;
   return u;
 }
 function fillVoices() {
   const sel = $("setVoice");
-  sel.innerHTML = '<option value="">自動（優先台灣中文自然語音）</option>';
-  for (const v of zhVoices()) {
+  sel.innerHTML = "";
+  sel.add(new Option(tr("browserVoiceAuto"), ""));
+  const all = speechSynthesis.getVoices().filter((v) => Object.values(VOICE_LANG).some((re) => re.test(v.lang)));
+  for (const v of all) {
     const o = new Option(`${v.name}（${v.lang}）`, v.name);
     o.selected = v.name === settings.voice;
     sel.add(o);
@@ -289,7 +346,7 @@ function showLoading(expectSec, note = "") {
   loadTimer = setInterval(() => {
     const sec = (performance.now() - t0) / 1000;
     setLoadPct(99 * (1 - Math.exp(-sec / expectSec)));
-    if (sec >= 3) $("loadNote").textContent = `${note}已等 ${Math.floor(sec)} 秒`;
+    if (sec >= 3) $("loadNote").textContent = note + tr("waited", { n: Math.floor(sec) });
   }, 200);
 }
 function hideLoading(now = false) {
@@ -318,9 +375,9 @@ window.onYouTubeIframeAPIReady = () => {
         else if (e.data === YT.PlayerState.ENDED && phase !== "idle") onSongEnd();
       },
       onError: (e) => {
-        const msg = { 2: "連結無效", 5: "播放器錯誤", 100: "影片不存在或已下架", 101: "影片不允許嵌入播放", 150: "影片不允許嵌入播放", 153: "請用 start.bat 開啟（不要直接開 html 檔）" }[e.data] || "無法播放";
+        const msg = tr({ 2: "errLink", 5: "errPlayer", 100: "errGone", 101: "errEmbed", 150: "errEmbed", 153: "errFile" }[e.data] || "errPlay");
         hideLoading(true);
-        $("phase").textContent = `⚠ ${msg}，3 秒後換下一首`;
+        $("phase").textContent = tr("errNext", { m: msg });
         setTimeout(() => onSongEnd(true), 3000);
       },
     },
@@ -335,15 +392,16 @@ function showInfo(s) {
   $("nowLyricist").textContent = s.lyricist || "—";
   $("nowSinger").textContent = s.singer || "—";
   $("nowYear").textContent = s.year || "—";
+  $("nowLang").textContent = langName(s.lang) || "—";
   $("nowBg").textContent = s.background || "";
-  document.title = `♪ ${s.title} — 黑膠音樂會`;
+  document.title = `♪ ${s.title} — ${tr("appTitle")}`;
 }
 
+const PHASE_KEYS = { idle: "phaseIdle", intro: "phaseIntro", introPaused: "phaseIntroPaused", playing: "phasePlaying", paused: "phasePaused" };
 function setPhase(p) {
   phase = p;
   $("btnPlay").classList.remove("nudge");
-  const label = { idle: "尚未播放", intro: "🎙 歌曲簡介", introPaused: "⏸ 簡介暫停", playing: "♪ 播放中", paused: "⏸ 暫停" }[p];
-  $("phase").textContent = label;
+  $("phase").textContent = tr(PHASE_KEYS[p]);
   $("btnPlay").textContent = p === "playing" || p === "intro" ? "⏸" : "▶";
   $("stage").classList.toggle("playing", p === "playing");
   $("stage").classList.toggle("in-intro", p === "intro");
@@ -377,7 +435,8 @@ function setIntroStatus(text, remainFrac) {
 }
 
 function startIntro(s) {
-  const text = introScript(s);
+  const lang = introLangFor(s);
+  const text = introScript(s, lang);
   $("introText").textContent = text;
   $("introBox").hidden = false;
   setPhase("intro");
@@ -385,15 +444,16 @@ function startIntro(s) {
     // 朗讀模式：唸完才放歌
     introMode = "narrate";
     let note = "";
-    setIntroStatus("朗讀簡介中，唸完後開始播放", 1);
+    setIntroStatus(tr("readingIntro"), 1);
     narrate(text, {
+      lang: scriptLang(s, lang),
       onStatus: (m) => {
-        if (m.startsWith("⚠")) { note = m + "。"; hideLoading(true); } else showLoading(30, "正在產生語音（第一次較久）…");
+        if (m.startsWith("⚠")) { note = m + tr("fullStop") + " "; hideLoading(true); } else showLoading(30, tr("loadVoice"));
         setIntroStatus(m);
       },
-      onProgress: (remain, frac) => (hideLoading(), setIntroStatus(`${note}朗讀中，約 ${Math.max(1, Math.ceil(remain))} 秒後開始播放`, 1 - frac)),
+      onProgress: (remain, frac) => (hideLoading(), setIntroStatus(note + tr("readingLeft", { n: Math.max(1, Math.ceil(remain)) }), 1 - frac)),
       onEnd: () => {
-        setIntroStatus("即將開始播放…", 0);
+        setIntroStatus(tr("startingSoon"), 0);
         introEndTimer = setTimeout(() => { stopIntro(); startVideo(); }, 1500);
       },
     });
@@ -415,26 +475,26 @@ function runIntroTimer() {
 }
 
 function updateCountdown() {
-  setIntroStatus(`${Math.max(0, introLeft)} 秒後開始播放`, introLeft / settings.seconds);
+  setIntroStatus(tr("countdown", { n: Math.max(0, introLeft) }), introLeft / settings.seconds);
 }
 
 // 歌曲播放時先把下一首的語音準備好，換歌時不用等
 function prefetchNext() {
   if (!settings.intro || !settings.speak || settings.engine !== "gemini") return;
-  const pool = songs.filter(isOn);
+  const pool = songs.filter(inPool);
   if (settings.loop === "shuffle" && pool.length > 1) {
     do { shuffleNext = pool[Math.floor(Math.random() * pool.length)].id; } while (shuffleNext === currentId);
   }
   const s = songs.find((x) => x.id === (settings.loop === "shuffle" ? shuffleNext : nextId(1)));
-  if (s && s.id !== currentId) fetchTts(introScript(s)).catch(() => {});
+  if (s && s.id !== currentId) fetchTts(introScript(s), scriptLang(s)).catch(() => {});
 }
 
 function startVideo() {
   const s = current();
   const vid = videoId(s?.youtube);
-  if (!vid) { $("phase").textContent = "⚠ 沒有有效的 YouTube 連結"; return; }
+  if (!vid) { $("phase").textContent = tr("noLink"); return; }
   setPhase("playing");
-  showLoading(4, "正在載入影片…");
+  showLoading(4, tr("loadVideo"));
   if (playerReady) player.loadVideoById(vid); else pendingVideo = vid;
   prefetchNext();
   watchAutoplay(vid);
@@ -452,7 +512,7 @@ function watchAutoplay(vid) {
     hideLoading(true);
     if (player.getVideoData?.().video_id !== vid) player.cueVideoById(vid);
     setPhase("paused");
-    $("phase").textContent = "⏸ 瀏覽器擋下自動播放，請按 ▶ 開始";
+    $("phase").textContent = tr("autoplayBlocked");
     $("btnPlay").classList.add("nudge");
   }, 6000);
   // 一直在緩衝（網路慢）：20 秒後收起載入條，請使用者按 ▶ 再試
@@ -462,13 +522,13 @@ function watchAutoplay(vid) {
     hideLoading(true);
     player.pauseVideo?.();
     setPhase("paused");
-    $("phase").textContent = "⏸ 影片載入太久，請按 ▶ 再試";
+    $("phase").textContent = tr("videoSlow");
     $("btnPlay").classList.add("nudge");
   }, 20000);
 }
 
 function nextId(step = 1) {
-  const pool = songs.filter(isOn);
+  const pool = songs.filter(inPool);
   if (!pool.length) return null;
   if (settings.loop === "shuffle" && pool.length > 1) {
     if (step > 0 && shuffleNext && shuffleNext !== currentId && pool.some((s) => s.id === shuffleNext)) {
@@ -486,7 +546,7 @@ function nextId(step = 1) {
       if (settings.loop === "none" && step > 0) return null;
       j = ((j % n) + n) % n;
     }
-    if (isOn(songs[j])) return songs[j].id;
+    if (inPool(songs[j])) return songs[j].id;
   }
   return null;
 }
@@ -495,7 +555,7 @@ function onSongEnd(failed = false) {
   if (settings.loop === "one" && !failed) return playSong(currentId, { skipIntro: true });
   const id = nextId(1);
   if (id) playSong(id);
-  else { stopIntro(); setPhase("idle"); $("phase").textContent = "■ 播放結束"; }
+  else { stopIntro(); setPhase("idle"); $("phase").textContent = tr("phaseEnded"); }
 }
 
 $("btnPlay").onclick = () => {
@@ -617,13 +677,14 @@ fetch("/api/config").then((r) => r.json()).then((d) => { if (d.version) $("verTa
 async function refreshKeyStatus() {
   try {
     const d = await (await fetch("/api/config")).json();
-    $("appVersion").textContent = d.version ? `黑膠音樂會 v${d.version}` : "";
-    $("keyStatus").textContent = d.hasKey ? "✔ 已設定 API 金鑰，可使用 AI 產生簡介。" : "尚未設定金鑰：AI 產生簡介無法使用，但可手動填寫簡介。";
-  } catch { $("keyStatus").textContent = "（未連到本機伺服器，請用 start.bat 開啟）"; }
+    $("appVersion").textContent = d.version ? `${tr("appTitle")} v${d.version}` : "";
+    $("keyStatus").textContent = tr(d.hasKey ? "keyOk" : "keyNone");
+  } catch { $("keyStatus").textContent = tr("noServer"); }
 }
 $("btnSettings").onclick = () => {
   $("setSeconds").value = settings.seconds; $("setRate").value = settings.rate; $("setKey").value = "";
   $("setEngine").value = settings.engine; $("setTtsVoice").value = settings.ttsVoice;
+  $("setUiLang").value = settings.uiLang; $("setIntroLang").value = settings.introLang;
   fillVoices(); refreshKeyStatus(); $("dlgSettings").showModal();
   fetch("/api/config").then((r) => r.json()).then((d) => { $("setCsvFolder").value = $("setCsvFolder").dataset.was = d.csvFolder || ""; }).catch(() => {});
 };
@@ -633,15 +694,18 @@ $("dlgSettings").addEventListener("close", async () => {
   settings.voice = $("setVoice").value;
   settings.engine = $("setEngine").value;
   settings.ttsVoice = $("setTtsVoice").value;
+  settings.introLang = $("setIntroLang").value;
   saveSettings();
   const key = $("setKey").value.trim();
   if (key) await fetch("/api/config", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ apiKey: key }) });
   const folder = $("setCsvFolder").value.trim();
   if (folder !== ($("setCsvFolder").dataset.was ?? folder)) {
     const d = await postJson("/api/csv-folder", { folder }).catch(() => null);
-    if (d && !d.exists) alert(`歌單資料夾設定為：\n${d.csvFolder}\n\n但目前找不到這個資料夾，請確認路徑（或雲端硬碟是否已啟動）。`);
+    if (d && !d.exists) alert(tr("folderMissing", { f: d.csvFolder }));
   }
 });
+// 介面語言一換就套用（不用等按「完成」）
+$("setUiLang").onchange = () => { settings.uiLang = $("setUiLang").value; saveSettings(); applyI18n(); refreshKeyStatus(); };
 const postJson = (url, body) => fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then((r) => r.json());
 $("btnClearKey").onclick = async () => {
   await fetch("/api/config", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
@@ -673,11 +737,12 @@ function parseCsv(text) {
   return rows.filter((r) => r.some((c) => c.trim() !== ""));
 }
 
-const buildCsv = () => [CSV_HEADERS.join(","), ...songs.map((s) => [...FIELDS.map((f) => csvEscape(s[f])), isOn(s) ? "是" : "否"].join(","))].join("\r\n");
+// 語言欄存成繁中名稱（例如「英文」），匯入時中英文名稱或代碼都認得
+const buildCsv = () => [CSV_HEADERS.join(","), ...songs.map((s) => [...FIELDS.map((f) => csvEscape(f === "lang" ? LANG_NAMES[s.lang]?.[0] ?? "" : s[f])), isOn(s) ? "是" : "否"].join(","))].join("\r\n");
 const CSV_NAME = "黑膠音樂會歌單.csv";
 
 $("btnExport").onclick = () => {
-  if (!songs.length) return alert("清單是空的。");
+  if (!songs.length) return alert(tr("listEmpty"));
   const blob = new Blob(["\uFEFF" + buildCsv()], { type: "text/csv;charset=utf-8" }); // BOM 讓 Excel 正確顯示中文
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
@@ -698,24 +763,25 @@ function importCsv(buf) {
   let text = new TextDecoder("utf-8").decode(buf);
   if (text.includes("\uFFFD")) text = new TextDecoder("big5").decode(buf);
   const rows = parseCsv(text);
-  if (rows.length < 2) return alert("CSV 沒有資料。");
+  if (rows.length < 2) return alert(tr("csvNoData"));
   const header = rows[0].map((h) => h.trim().toLowerCase().replace(/\s/g, ""));
   const col = {};
   for (const f of FIELDS) col[f] = header.findIndex((h) => HEADER_ALIASES[f].includes(h));
   const playCol = header.findIndex((h) => ["播放", "勾選", "enabled", "play"].includes(h));
-  if (col.title < 0 || col.youtube < 0) return alert("CSV 第一列需要有「歌名」和「YouTube連結」欄位。");
+  if (col.title < 0 || col.youtube < 0) return alert(tr("csvNeedCols"));
   const imported = rows.slice(1).map((r) => {
     const s = { id: newId() };
     for (const f of FIELDS) s[f] = col[f] >= 0 ? (r[col[f]] ?? "").trim() : "";
+    s.lang = parseLang(s.lang);
     if (playCol >= 0) s.enabled = !/^(否|不|0|false|no|n|x)$/i.test((r[playCol] ?? "").trim());
     return s;
   }).filter((s) => s.title && videoId(s.youtube));
   const skipped = rows.length - 1 - imported.length;
-  if (!imported.length) return alert("沒有可匯入的歌曲（需有歌名與有效的 YouTube 連結）。");
-  const replace = songs.length && confirm(`讀到 ${imported.length} 首歌。\n\n按「確定」取代目前清單，按「取消」加到清單後面。`);
+  if (!imported.length) return alert(tr("csvNothing"));
+  const replace = songs.length && confirm(tr("csvReplace", { n: imported.length }));
   songs = replace ? imported : songs.concat(imported);
   saveSongs();
-  alert(`已匯入 ${imported.length} 首` + (skipped ? `，略過 ${skipped} 列（缺歌名或連結無效）` : "") + "。");
+  alert(tr("csvImported", { n: imported.length }) + (skipped ? tr("csvSkipped", { k: skipped }) : "") + tr("fullStop"));
   return true;
 }
 
@@ -723,22 +789,22 @@ function importCsv(buf) {
 // 固定讀寫資料夾裡的「黑膠音樂會歌單.csv」，不用選檔、不改檔名
 $("btnFolderLoad").onclick = async () => {
   let r;
-  try { r = await fetch("/api/csv/file?name=" + encodeURIComponent(CSV_NAME)); } catch { return alert("未連到本機伺服器，請用 start.bat 開啟。"); }
-  if (!r.ok) return alert(`讀不到「${CSV_NAME}」：${(await r.json().catch(() => ({}))).error || "讀取失敗"}\n\n可到「設定」確認歌單資料夾。`);
+  try { r = await fetch("/api/csv/file?name=" + encodeURIComponent(CSV_NAME)); } catch { return alert(tr("noServerAlert")); }
+  if (!r.ok) return alert(tr("cantRead", { f: CSV_NAME, e: (await r.json().catch(() => ({}))).error || tr("readFail") }));
   importCsv(await r.arrayBuffer());
 };
 
 $("btnFolderSave").onclick = () => {
-  if (!songs.length) return alert("清單是空的。");
+  if (!songs.length) return alert(tr("listEmpty"));
   saveToFolder();
 };
 
 // 把整份歌單直接覆寫進資料夾的歌單檔
 async function saveToFolder() {
   const d = await postJson("/api/csv/file?name=" + encodeURIComponent(CSV_NAME), { text: buildCsv() })
-    .catch(() => ({ error: "未連到本機伺服器" }));
-  if (d.error) { alert(`存檔失敗：${d.error}\n\n可到「設定」確認歌單資料夾。`); return false; }
-  toast(`已存進「${CSV_NAME}」`);
+    .catch(() => ({ error: tr("noServerAlert") }));
+  if (d.error) { alert(tr("saveFail", { e: d.error })); return false; }
+  toast(tr("savedTo", { f: CSV_NAME }));
   return true;
 }
 
@@ -765,7 +831,7 @@ $("btnFull").onclick = () => {
   else document.documentElement.requestFullscreen().catch(() => {});
 };
 document.addEventListener("fullscreenchange", () => {
-  $("btnFull").textContent = document.fullscreenElement ? "離開全螢幕" : "全螢幕";
+  $("btnFull").textContent = tr(document.fullscreenElement ? "exitFullscreen" : "fullscreen");
 });
 
 // ---------- 今晚曲目收放 ----------
@@ -773,7 +839,7 @@ function applyListCollapsed() {
   const c = !!settings.listCollapsed;
   document.querySelector("main").classList.toggle("collapsed", c);
   $("btnList").innerHTML = c ? "&lt;" : "&gt;";
-  $("btnList").title = c ? "展開今晚曲目" : "收起今晚曲目";
+  $("btnList").title = tr(c ? "listShow" : "listHide");
   $("btnList").setAttribute("aria-expanded", !c);
 }
 $("btnList").onclick = () => { settings.listCollapsed = !settings.listCollapsed; saveSettings(); applyListCollapsed(); };
@@ -784,12 +850,42 @@ function applyBarCollapsed() {
   const c = !!settings.barCollapsed;
   $("stage").classList.toggle("bar-collapsed", c);
   $("btnBar").textContent = c ? "▴" : "▾";
-  $("btnBar").title = c ? "展開播放列" : "收起播放列";
+  $("btnBar").title = tr(c ? "barShow" : "barHide");
   $("btnBar").setAttribute("aria-expanded", !c);
 }
 $("btnBar").onclick = () => { settings.barCollapsed = !settings.barCollapsed; saveSettings(); applyBarCollapsed(); };
 applyBarCollapsed();
 
+// ---------- 介面語言 ----------
+const TTS_VOICES = [["Kore", "vFemale", "vCalm"], ["Aoede", "vFemale", "vSoft"], ["Leda", "vFemale", "vYoung"], ["Sulafat", "vFemale", "vWarm"],
+  ["Charon", "vMale", "vDeep"], ["Orus", "vMale", "vSteady"], ["Puck", "vMale", "vBright"], ["Achird", "vMale", "vFriendly"]];
+function fillSelect(sel, items, value) {
+  sel.innerHTML = "";
+  for (const [v, label] of items) sel.add(new Option(label, v));
+  sel.value = value;
+}
+function applyI18n() {
+  document.documentElement.lang = { "zh-TW": "zh-Hant", "zh-CN": "zh-Hans", en: "en" }[settings.uiLang] || "zh-Hant";
+  document.querySelectorAll("[data-i18n]").forEach((el) => (el.textContent = tr(el.dataset.i18n)));
+  document.querySelectorAll("[data-i18n-html]").forEach((el) => (el.innerHTML = tr(el.dataset.i18nHtml)));
+  document.querySelectorAll("[data-i18n-title]").forEach((el) => (el.title = tr(el.dataset.i18nTitle)));
+  document.querySelectorAll("[data-i18n-ph]").forEach((el) => (el.placeholder = tr(el.dataset.i18nPh)));
+  document.querySelectorAll("[data-i18n-label]").forEach((el) => (el.dataset.label = tr(el.dataset.i18nLabel)));
+  fillSelect(form.elements.lang, [["", tr("fLangNone")], ...SONG_LANGS.map((c) => [c, langName(c)])], form.elements.lang.value);
+  fillSelect($("langFilter"), [["", tr("allLangs")], ...SONG_LANGS.map((c) => [c, langName(c)]), ["none", tr("noLang")]], settings.langFilter);
+  fillSelect($("setUiLang"), UI_LANGS, settings.uiLang);
+  fillSelect($("setIntroLang"), [["ui", tr("introLangUi")], ["song", tr("introLangSong")], ...INTRO_LANGS], $("setIntroLang").value || settings.introLang);
+  fillSelect($("setTtsVoice"), TTS_VOICES.map(([v, g, k]) => [v, `${v} — ${tr(g)}・${tr(k)}`]), $("setTtsVoice").value || settings.ttsVoice);
+  fillVoices();
+  $("btnFull").textContent = tr(document.fullscreenElement ? "exitFullscreen" : "fullscreen");
+  applyListCollapsed();
+  applyBarCollapsed();
+  renderList();
+  const s = current();
+  if (s) showInfo(s); else { $("nowTitle").textContent = tr("pickSong"); document.title = tr("appTitle"); }
+  if (PHASE_KEYS[phase]) $("phase").textContent = tr(PHASE_KEYS[phase]);
+}
+
 // ---------- 啟動 ----------
 setPhase("idle");
-renderList();
+applyI18n();

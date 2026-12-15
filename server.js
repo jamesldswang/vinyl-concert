@@ -46,7 +46,15 @@ const FALLBACK_MODELS = ["gemini-2.5-flash", "gemini-flash-lite-latest"];
 const TTS_CACHE = path.join(here, "tts-cache");
 const ttsModels = () => [...new Set([readConfig().ttsModel || "gemini-3.8-flash-tts", "gemini-2.5-flash-preview-tts"])];
 // 風格指示用英文、並明確標出「TRANSCRIPT」，模型比較不會把指示本身也念出來（中文指示偶爾會被當成稿子念）
-const TTS_STYLE = "Read the transcript below aloud in Taiwanese-accented Mandarin, as a warm, unhurried radio host, with natural pauses between sentences. Speak ONLY the transcript text; never read these instructions.\n\nTRANSCRIPT:\n";
+// 依簡介語言換口音；繁中這句不要改，改了舊的語音快取就全部失效
+const ttsStyle = (accent) => `Read the transcript below aloud in ${accent}, as a warm, unhurried radio host, with natural pauses between sentences. Speak ONLY the transcript text; never read these instructions.\n\nTRANSCRIPT:\n`;
+const TTS_STYLES = {
+  "zh-TW": ttsStyle("Taiwanese-accented Mandarin"),
+  "zh-CN": ttsStyle("standard Mainland Mandarin (Putonghua)"),
+  en: ttsStyle("natural, clear English"),
+  ja: ttsStyle("natural standard Japanese"),
+  ko: ttsStyle("natural standard Korean (Seoul accent)"),
+};
 
 // 把原始 PCM（audio/L16）包成瀏覽器能播的 WAV
 function pcmToWav(pcm, rate = 24000, channels = 1) {
@@ -58,7 +66,8 @@ function pcmToWav(pcm, rate = 24000, channels = 1) {
   return Buffer.concat([h, pcm]);
 }
 
-async function synthesize(text, voice) {
+async function synthesize(text, voice, lang = "zh-TW") {
+  const TTS_STYLE = TTS_STYLES[lang] || TTS_STYLES["zh-TW"];
   const key = geminiKey();
   if (!key) throw new Error("尚未設定 Gemini API 金鑰");
   const file = path.join(TTS_CACHE, crypto.createHash("sha1").update(`${voice}\n${TTS_STYLE}${text}`).digest("hex") + ".wav");
@@ -102,24 +111,37 @@ const INTRO_SCHEMA = {
     year: { type: "STRING", description: "發行年份，不確定則留空字串" },
     background: { type: "STRING", description: "歌曲背景重點，100 字內" },
     script: { type: "STRING", description: "主持人口吻的一分鐘朗讀稿" },
+    language: { type: "STRING", enum: ["zh-TW", "zh-CN", "en", "ja", "ko", "nan", "yue", "other"], description: "這首歌演唱的語言：zh-TW 國語（台灣）、zh-CN 國語（中國）、en 英文、ja 日文、ko 韓文、nan 台語、yue 粵語、other 其他" },
   },
-  required: ["composer", "lyricist", "singer", "year", "background", "script"],
-  propertyOrdering: ["composer", "lyricist", "singer", "year", "background", "script"],
+  required: ["composer", "lyricist", "singer", "year", "background", "script", "language"],
+  propertyOrdering: ["composer", "lyricist", "singer", "year", "background", "script", "language"],
 };
 
-const SYSTEM = `你是黑膠音樂會的主持人，用溫暖、有畫面感的繁體中文介紹歌曲。
-使用者給你歌名（可能附上演唱者或 YouTube 標題），請整理：作曲、作詞、演唱者、發行年份、歌曲背景，
-並寫一段約 60 秒朗讀長度（約 230～260 個中文字）的開場稿：先點出歌名與演唱者，再說作曲作詞者、創作或發行背景、聽歌時可以留意的地方，最後以一句引導大家聆聽的話收尾。
-只寫你有把握的事實；不確定的欄位填「不詳」，年份不確定就留空字串，稿子裡也不要編造細節。`;
+// 簡介語言：寫作語言、一分鐘大約的長度、不確定時填的字
+const INTRO_LANG = {
+  "zh-TW": { name: "繁體中文（台灣用語）", len: "約 230～260 個中文字", unknown: "不詳" },
+  "zh-CN": { name: "简体中文（中国大陆用语）", len: "约 230～260 个中文字", unknown: "不详" },
+  en: { name: "English", len: "about 150–170 words", unknown: "Unknown" },
+  ja: { name: "日本語", len: "約 300～350 文字", unknown: "不明" },
+  ko: { name: "한국어", len: "약 280～330자", unknown: "알 수 없음" },
+};
+const systemPrompt = (lang) => {
+  const L = INTRO_LANG[lang] || INTRO_LANG["zh-TW"];
+  return `你是黑膠音樂會的主持人，用溫暖、有畫面感的語氣介紹歌曲。
+使用者給你歌名（可能附上演唱者或 YouTube 標題），請整理：作曲、作詞、演唱者、發行年份、歌曲背景、歌曲演唱的語言，
+並寫一段約 60 秒朗讀長度（${L.len}）的開場稿：先點出歌名與演唱者，再說作曲作詞者、創作或發行背景、聽歌時可以留意的地方，最後以一句引導大家聆聽的話收尾。
+background 與 script 一律用「${L.name}」撰寫；人名、歌名用該語言常見的寫法。
+只寫你有把握的事實；不確定的欄位填「${L.unknown}」，年份不確定就留空字串，稿子裡也不要編造細節。`;
+};
 
-async function generateIntro({ title, singer, youtube }) {
+async function generateIntro({ title, singer, youtube, lang }) {
   const key = geminiKey();
   if (!key) throw new Error("尚未設定 Gemini API 金鑰（右上角「設定」）。");
   const hint = [`歌名：${title}`, singer && `演唱者：${singer}`, youtube && `YouTube 連結：${youtube}`]
     .filter(Boolean).join("\n");
 
   const body = JSON.stringify({
-    systemInstruction: { parts: [{ text: SYSTEM }] },
+    systemInstruction: { parts: [{ text: systemPrompt(lang) }] },
     contents: [{ role: "user", parts: [{ text: hint }] }],
     generationConfig: { responseMimeType: "application/json", responseSchema: INTRO_SCHEMA, temperature: 0.7 },
   });
@@ -182,9 +204,9 @@ const server = http.createServer(async (req, res) => {
 
   if (url.pathname === "/api/tts" && req.method === "POST") {
     try {
-      const { text, voice } = await readBody(req);
+      const { text, voice, lang } = await readBody(req);
       if (!text) return sendJson(res, 400, { error: "沒有朗讀內容" });
-      const audio = await synthesize(String(text).slice(0, 3000), /^[A-Za-z]+$/.test(voice || "") ? voice : "Kore");
+      const audio = await synthesize(String(text).slice(0, 3000), /^[A-Za-z]+$/.test(voice || "") ? voice : "Kore", TTS_STYLES[lang] ? lang : "zh-TW");
       res.writeHead(200, { "Content-Type": "audio/wav", "Content-Length": audio.length });
       res.end(audio);
     } catch (err) {

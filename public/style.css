@@ -4,7 +4,7 @@
   --paper: #f1e6d0; --paper2: #e8d9bb; --ink: #45301f; --ink-soft: #7a5f47;
   --wall: #3b4638; --wall2: #313b2f; --brass: #c9a063; --lamp: #ffd28a;
   --label: #c8642e; --cream: #f6ead3;
-  --serif: "Noto Serif TC", "Source Han Serif TC", "PMingLiU", serif;
+  --serif: "Noto Serif TC", "Noto Serif SC", "Source Han Serif TC", "PMingLiU", serif;
   --sans: "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif;
   font-family: var(--sans);
 }
@@ -127,7 +127,7 @@ button.primary:hover { background: #5a3e29; }
   background: #f4e9d2f2; color: var(--ink); border-radius: 3px; padding: 12px 18px 14px;
   box-shadow: 0 10px 26px #000a; border: 1px solid #d8c49d; max-height: 31vh; overflow: auto;
 }
-.intro::before { content: "♪ 歌曲介紹"; display: block; font-family: var(--serif); font-weight: 700; color: var(--label); letter-spacing: .1em; margin-bottom: 6px; }
+.intro::before { content: attr(data-label); display: block; font-family: var(--serif); font-weight: 700; color: var(--label); letter-spacing: .1em; margin-bottom: 6px; }
 .intro p { line-height: 1.9; margin: 8px 0 0; white-space: pre-wrap; font-family: var(--serif); font-size: 15px; }
 .countdown { font-size: 13px; color: var(--ink-soft); }
 .countdown .bar { height: 3px; background: var(--label); width: 100%; margin-bottom: 6px; transition: width 1s linear; border-radius: 2px; }
@@ -340,6 +340,7 @@ main.collapsed .room-img {
 .list-head input[type=search] { flex: 1; min-width: 0; background: #140c06; color: var(--l-text); border: 1px solid #6b4c22; border-radius: 4px; padding: 6px 10px; }
 .list-head input[type=search]::placeholder { color: #7d6548; }
 #count { color: var(--l-soft); font-size: 13px; white-space: nowrap; }
+.list-head .lang-filter { flex: none; max-width: 120px; background: #140c06; color: var(--l-text); border: 1px solid #6b4c22; border-radius: 4px; padding: 5px 4px; font-size: 13px; }
 #songList { list-style: none; padding: 0; margin: 0; counter-reset: track; }
 #songList li {
   counter-increment: track; display: grid; grid-template-columns: 26px 20px 1fr auto; gap: 4px; align-items: center;

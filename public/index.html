@@ -6,7 +6,7 @@
 <title>黑膠音樂會</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@500;700;900&family=Playfair+Display:wght@700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@500;700;900&family=Noto+Serif+SC:wght@500;700;900&family=Playfair+Display:wght@700&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -17,21 +17,21 @@
   <section class="stage" id="stage">
     <!-- 標題與齒輪選單 -->
     <header class="stage-head">
-      <h1>黑膠音樂會</h1>
+      <h1 data-i18n="appTitle">黑膠音樂會</h1>
       <div class="sub"><span>VINYL CONCERT</span></div>
-      <div class="tagline"><span>♪ 時光迴響・溫暖聆聽 ♪</span></div>
+      <div class="tagline"><span data-i18n="tagline">♪ 時光迴響・溫暖聆聽 ♪</span></div>
       <div class="menu">
-        <button id="btnMenu" class="gear" title="選單" aria-haspopup="true" aria-expanded="false">⚙</button>
+        <button id="btnMenu" class="gear" data-i18n-title="menu" title="選單" aria-haspopup="true" aria-expanded="false">⚙</button>
         <div class="menu-pop" id="menuPop" hidden>
-          <button id="btnAdd">＋ 新增歌曲</button>
-          <button id="btnImport">匯入 CSV</button>
-          <button id="btnExport">匯出 CSV</button>
+          <button id="btnAdd" data-i18n="addSong">＋ 新增歌曲</button>
+          <button id="btnImport" data-i18n="importCsv">匯入 CSV</button>
+          <button id="btnExport" data-i18n="exportCsv">匯出 CSV</button>
           <hr>
-          <button id="btnFolderLoad">從資料夾載入歌單</button>
-          <button id="btnFolderSave">存到資料夾</button>
+          <button id="btnFolderLoad" data-i18n="folderLoad">從資料夾載入歌單</button>
+          <button id="btnFolderSave" data-i18n="folderSave">存到資料夾</button>
           <button id="btnFull">全螢幕</button>
           <hr>
-          <button id="btnSettings">設定</button>
+          <button id="btnSettings" data-i18n="settings">設定</button>
         </div>
         <input type="file" id="fileCsv" accept=".csv,text/csv" hidden>
       </div>
@@ -45,12 +45,13 @@
           <h2 id="nowTitle">從右側曲目選一首歌</h2>
         </div>
         <dl class="credits">
-          <div><dt>作曲</dt><dd id="nowComposer">—</dd></div>
-          <div><dt>作詞</dt><dd id="nowLyricist">—</dd></div>
-          <div><dt>演唱</dt><dd id="nowSinger">—</dd></div>
-          <div><dt>年份</dt><dd id="nowYear">—</dd></div>
+          <div><dt data-i18n="composer">作曲</dt><dd id="nowComposer">—</dd></div>
+          <div><dt data-i18n="lyricist">作詞</dt><dd id="nowLyricist">—</dd></div>
+          <div><dt data-i18n="singerShort">演唱</dt><dd id="nowSinger">—</dd></div>
+          <div><dt data-i18n="year">年份</dt><dd id="nowYear">—</dd></div>
+          <div><dt data-i18n="language">語言</dt><dd id="nowLang">—</dd></div>
         </dl>
-        <div class="intro" id="introBox" hidden>
+        <div class="intro" id="introBox" data-i18n-label="introLabel" data-label="♪ 歌曲介紹" hidden>
           <div class="countdown"><div class="bar" id="introBar"></div><span id="introStatus"></span></div>
           <p id="introText"></p>
         </div>
@@ -61,7 +62,7 @@
 
     <!-- 載入中：產生語音或影片緩衝時顯示 -->
     <div class="loading" id="loading" hidden role="status">
-      <p>音樂準備中請耐心等候!!</p>
+      <p data-i18n="loadingTitle">音樂準備中請耐心等候!!</p>
       <div class="load-track"><div class="load-bar" id="loadBar"></div></div>
       <span id="loadPct">0%</span>
       <small id="loadNote"></small>
@@ -92,39 +93,40 @@
     <!-- 控制列 -->
     <div class="controls">
       <button id="btnBar" class="bar-toggle" title="收起播放列" aria-expanded="true">▾</button>
-      <button id="btnPrev" title="上一首">⏮</button>
-      <button id="btnPlay" class="big" title="播放 / 暫停">▶</button>
-      <button id="btnNext" title="下一首">⏭</button>
-      <button id="btnSkip">跳過簡介</button>
-      <label>循環
+      <button id="btnPrev" data-i18n-title="prev" title="上一首">⏮</button>
+      <button id="btnPlay" class="big" data-i18n-title="playPause" title="播放 / 暫停">▶</button>
+      <button id="btnNext" data-i18n-title="next" title="下一首">⏭</button>
+      <button id="btnSkip" data-i18n="skipIntro">跳過簡介</button>
+      <label><span data-i18n="loop">循環</span>
         <select id="loopMode">
-          <option value="none">不循環</option>
-          <option value="one">單曲循環</option>
-          <option value="all">清單循環</option>
-          <option value="shuffle">隨機播放</option>
+          <option value="none" data-i18n="loopNone">不循環</option>
+          <option value="one" data-i18n="loopOne">單曲循環</option>
+          <option value="all" data-i18n="loopAll">清單循環</option>
+          <option value="shuffle" data-i18n="loopShuffle">隨機播放</option>
         </select>
       </label>
-      <label><input type="checkbox" id="optIntro" checked> 播放前簡介</label>
-      <label><input type="checkbox" id="optSpeak" checked> 語音朗讀</label>
-      <label><input type="checkbox" id="optVideo"> 顯示影片</label>
-      <label><input type="checkbox" id="optDisco"> 舞廳燈球</label>
-      <label class="bright" title="調暗整個畫面，晚上比較不刺眼">☀ 亮度
+      <label><input type="checkbox" id="optIntro" checked> <span data-i18n="optIntro">播放前簡介</span></label>
+      <label><input type="checkbox" id="optSpeak" checked> <span data-i18n="optSpeak">語音朗讀</span></label>
+      <label><input type="checkbox" id="optVideo"> <span data-i18n="optVideo">顯示影片</span></label>
+      <label><input type="checkbox" id="optDisco"> <span data-i18n="optDisco">舞廳燈球</span></label>
+      <label class="bright" data-i18n-title="brightTitle" title="調暗整個畫面，晚上比較不刺眼"><span data-i18n="bright">☀ 亮度</span>
         <input type="range" id="optBright" min="30" max="100" step="5" value="100"><span id="brightVal">100%</span>
       </label>
-      <span class="ver" id="verTag" title="目前版本"></span>
+      <span class="ver" id="verTag" data-i18n-title="curVersion" title="目前版本"></span>
     </div>
   </section>
 
   <button id="btnList" class="list-toggle" title="收起曲目" aria-expanded="true">&gt;</button>
   <aside class="list">
-    <h2 class="list-title">今晚曲目</h2>
+    <h2 class="list-title" data-i18n="listTitle">今晚曲目</h2>
     <div class="list-head">
-      <label class="all" title="全選／全不選"><input type="checkbox" id="checkAll"> 全選</label>
-      <input type="search" id="search" placeholder="搜尋歌名、演唱者…">
+      <label class="all" data-i18n-title="selectAllTitle" title="全選／全不選"><input type="checkbox" id="checkAll"> <span data-i18n="selectAll">全選</span></label>
+      <input type="search" id="search" data-i18n-ph="searchPh" placeholder="搜尋歌名、演唱者…">
+      <select id="langFilter" class="lang-filter"></select>
       <span id="count"></span>
     </div>
     <ol id="songList"></ol>
-    <p class="empty" id="emptyHint">還沒有歌曲。<br>按右上角的 ⚙ →「新增歌曲」或「匯入 CSV」。</p>
+    <p class="empty" id="emptyHint" data-i18n-html="emptyHint">還沒有歌曲。<br>按右上角的 ⚙ →「新增歌曲」或「匯入 CSV」。</p>
   </aside>
 </main>
 </div>
@@ -132,66 +134,60 @@
 <dialog id="dlgSong">
   <form method="dialog" id="songForm">
     <h3 id="dlgTitle">新增歌曲</h3>
-    <label>歌名 *<input name="title" required></label>
-    <label>YouTube 連結 *<input name="youtube" required placeholder="https://www.youtube.com/watch?v=…"></label>
+    <label><span data-i18n="fTitle">歌名 *</span><input name="title" required></label>
+    <label><span data-i18n="fYoutube">YouTube 連結 *</span><input name="youtube" required placeholder="https://www.youtube.com/watch?v=…"></label>
     <div class="row">
-      <label>作曲<input name="composer"></label>
-      <label>作詞<input name="lyricist"></label>
+      <label><span data-i18n="composer">作曲</span><input name="composer"></label>
+      <label><span data-i18n="lyricist">作詞</span><input name="lyricist"></label>
     </div>
     <div class="row">
-      <label>演唱者<input name="singer"></label>
-      <label>年份<input name="year"></label>
+      <label><span data-i18n="fSinger">演唱者</span><input name="singer"></label>
+      <label><span data-i18n="year">年份</span><input name="year"></label>
     </div>
-    <label>背景<textarea name="background" rows="3"></textarea></label>
-    <label>簡介朗讀稿（約一分鐘，留空則用上面欄位自動組成）<textarea name="intro" rows="6"></textarea></label>
+    <label><span data-i18n="language">語言</span><select name="lang" class="song-lang"></select></label>
+    <label><span data-i18n="fBackground">背景</span><textarea name="background" rows="3"></textarea></label>
+    <label><span data-i18n="fIntro">簡介朗讀稿（約一分鐘，留空則用上面欄位自動組成）</span><textarea name="intro" rows="6"></textarea></label>
     <p class="hint" id="aiHint"></p>
     <div class="dlg-actions">
-      <button type="button" id="btnAI">✨ AI 產生簡介</button>
-      <button type="button" id="btnPreview">試聽朗讀</button>
+      <button type="button" id="btnAI" data-i18n="aiGen">✨ AI 產生簡介</button>
+      <button type="button" id="btnPreview" data-i18n="preview">試聽朗讀</button>
       <span class="spacer"></span>
-      <button value="cancel" formnovalidate>取消</button>
-      <button value="save" class="primary">儲存</button>
+      <button value="cancel" formnovalidate data-i18n="cancel">取消</button>
+      <button value="save" class="primary" data-i18n="save">儲存</button>
     </div>
   </form>
 </dialog>
 
 <dialog id="dlgSettings">
   <form method="dialog">
-    <h3>設定</h3>
-    <label>朗讀引擎
+    <h3 data-i18n="settings">設定</h3>
+    <div class="row">
+      <label><span data-i18n="uiLang">介面語言</span><select id="setUiLang"></select></label>
+      <label><span data-i18n="introLang">簡介語言（AI 簡介稿與朗讀）</span><select id="setIntroLang"></select></label>
+    </div>
+    <label><span data-i18n="engine">朗讀引擎</span>
       <select id="setEngine">
-        <option value="gemini">Gemini 自然語音（較像真人，需金鑰）</option>
-        <option value="browser">瀏覽器內建語音（免費、較機械）</option>
+        <option value="gemini" data-i18n="engineGemini">Gemini 自然語音（較像真人，需金鑰）</option>
+        <option value="browser" data-i18n="engineBrowser">瀏覽器內建語音（免費、較機械）</option>
       </select>
     </label>
-    <label>Gemini 聲音
-      <select id="setTtsVoice">
-        <option value="Kore">Kore — 女聲・沉穩</option>
-        <option value="Aoede">Aoede — 女聲・輕柔</option>
-        <option value="Leda">Leda — 女聲・年輕</option>
-        <option value="Sulafat">Sulafat — 女聲・溫暖</option>
-        <option value="Charon">Charon — 男聲・低沉</option>
-        <option value="Orus">Orus — 男聲・穩重</option>
-        <option value="Puck">Puck — 男聲・明亮</option>
-        <option value="Achird">Achird — 男聲・親切</option>
-      </select>
-    </label>
-    <label>瀏覽器語音的聲音<select id="setVoice"></select></label>
-    <label>瀏覽器語音語速<input type="range" id="setRate" min="0.6" max="1.4" step="0.05" value="1"></label>
-    <label>不朗讀時，簡介顯示秒數<input type="number" id="setSeconds" min="10" max="180" value="60"></label>
-    <label>Gemini API 金鑰（AI 產生簡介用，只存在本機 config.json）
-      <input type="password" id="setKey" placeholder="（留空表示不變更）">
+    <label><span data-i18n="geminiVoice">Gemini 聲音</span><select id="setTtsVoice"></select></label>
+    <label><span data-i18n="browserVoice">瀏覽器語音的聲音</span><select id="setVoice"></select></label>
+    <label><span data-i18n="browserRate">瀏覽器語音語速</span><input type="range" id="setRate" min="0.6" max="1.4" step="0.05" value="1"></label>
+    <label><span data-i18n="seconds">不朗讀時，簡介顯示秒數</span><input type="number" id="setSeconds" min="10" max="180" value="60"></label>
+    <label><span data-i18n="keyLabel">Gemini API 金鑰（AI 產生簡介用，只存在本機 config.json）</span>
+      <input type="password" id="setKey" data-i18n-ph="keyPh" placeholder="（留空表示不變更）">
     </label>
     <p class="hint" id="keyStatus"></p>
-    <label>歌單資料夾（「從資料夾載入歌單」「存到資料夾」用）
+    <label><span data-i18n="folderLabel">歌單資料夾（「從資料夾載入歌單」「存到資料夾」用）</span>
       <input type="text" id="setCsvFolder" spellcheck="false">
     </label>
-    <p class="hint">可以填 Google 雲端硬碟同步資料夾，例如 G:\我的雲端硬碟\…；留空恢復預設。</p>
+    <p class="hint" data-i18n="folderHint">可以填 Google 雲端硬碟同步資料夾，例如 G:\我的雲端硬碟\…；留空恢復預設。</p>
     <p class="hint" id="appVersion"></p>
     <div class="dlg-actions">
-      <button type="button" id="btnClearKey">清除金鑰</button>
+      <button type="button" id="btnClearKey" data-i18n="clearKey">清除金鑰</button>
       <span class="spacer"></span>
-      <button value="ok" class="primary">完成</button>
+      <button value="ok" class="primary" data-i18n="done">完成</button>
     </div>
   </form>
 </dialog>
@@ -200,6 +196,7 @@
 <div id="dimmer" aria-hidden="true"></div>
 
 <script src="https://www.youtube.com/iframe_api"></script>
+<script src="i18n.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
