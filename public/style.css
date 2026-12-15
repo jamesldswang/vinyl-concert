@@ -173,6 +173,19 @@ main.collapsed .room-img {
 .lampglow.l2 { left: 86%; top: 62%; width: 16%; animation-delay: -3s; }
 @keyframes lamp { 0%, 100% { opacity: .45; } 45% { opacity: .6; } 50% { opacity: .38; } 55% { opacity: .55; } }
 
+/* 載入中提示：疊在客廳中間 */
+.loading {
+  position: absolute; z-index: 8; left: 50%; top: 58%; transform: translate(-50%, -50%);
+  width: min(440px, 80%); padding: 16px 22px 14px; text-align: center; border-radius: 6px;
+  background: #2a170bf0; color: var(--cream); border: 1px solid var(--brass); box-shadow: 0 8px 24px #000b;
+}
+.loading[hidden] { display: none; }
+.loading p { margin: 0 0 10px; font-family: var(--serif); font-size: 18px; font-weight: 700; letter-spacing: .08em; color: var(--lamp); }
+.load-track { height: 10px; border-radius: 5px; background: #00000066; border: 1px solid #8a6a3a; overflow: hidden; }
+.load-bar { height: 100%; width: 0; background: linear-gradient(90deg, var(--label), var(--brass)); transition: width .25s linear; }
+.loading small { display: block; margin-top: 6px; font-size: 13px; color: #c9b48f; }
+.loading span { display: block; margin-top: 6px; font: 14px/1 Georgia, serif; color: #e8dcc4; font-variant-numeric: tabular-nums; }
+
 /* 唱盤上旋轉的標籤 */
 .disc { left: 15.27%; top: 41.95%; width: 2.9%; aspect-ratio: 1; transform: translate(-50%, -50%) scaleY(.3); }
 .disc-label {
@@ -203,7 +216,10 @@ main.collapsed .room-img {
   left: 6.72%; top: 87.4%; width: 6.1%; height: 18%; transform: translate(-50%, -50%); border-radius: 50%;
   background: radial-gradient(circle, #00000055 0, #0000 70%); opacity: 0;
 }
+/* 右邊音箱：大半被沙發扶手擋住，只露出左半邊，右側裁掉免得蓋到沙發 */
+.woofer.w2 { left: 38.76%; top: 68%; width: 3.5%; height: 10.1%; clip-path: inset(0 46% 0 0); }
 .stage.playing .woofer { animation: thump .47s ease-in-out infinite; }
+.stage.playing .woofer.w2 { animation-delay: -.12s; }
 @keyframes thump { 0%, 100% { opacity: 0; transform: translate(-50%, -50%) scale(.96); } 50% { opacity: .9; transform: translate(-50%, -50%) scale(1.04); } }
 
 
@@ -211,10 +227,16 @@ main.collapsed .room-img {
 .steam { width: 2.4%; height: 9%; overflow: visible; }
 .steam.s1 { left: 41.9%; top: 71.5%; }
 .steam.s2 { left: 46%; top: 68.9%; }
+.steam.s4 { left: 46.76%; top: 77.55%; } /* 前面那杯 */
+.steam.s3 { left: 48.5%; top: 70.9%; } /* 茶壺嘴 */
 .steam path { fill: none; stroke: #fff8ec; stroke-width: 3; stroke-linecap: round; opacity: 0; animation: steam 3.4s ease-in-out infinite; }
 .steam path:nth-child(2) { animation-delay: -1.7s; }
 .steam.s2 path { animation-delay: -.8s; }
 .steam.s2 path:nth-child(2) { animation-delay: -2.5s; }
+.steam.s4 path { animation-delay: -2.1s; }
+.steam.s4 path:nth-child(2) { animation-delay: -.4s; }
+.steam.s3 path { animation-delay: -1.3s; animation-duration: 3s; }
+.steam.s3 path:nth-child(2) { animation-delay: -2.9s; }
 @keyframes steam { 0% { opacity: 0; transform: translateY(6px); } 35% { opacity: .5; } 100% { opacity: 0; transform: translateY(-18px); } }
 
 /* 燈光裡飄浮的微塵 */
@@ -228,6 +250,38 @@ main.collapsed .room-img {
 .dust i:nth-child(6) { left: 50%; top: 40%; animation-delay: -3s; animation-duration: 11s; }
 .dust i:nth-child(7) { left: 90%; top: 75%; animation-delay: -5s; }
 @keyframes dust { 0% { opacity: 0; transform: translate(0, 0); } 20% { opacity: .8; } 80% { opacity: .6; } 100% { opacity: 0; transform: translate(14px, -60px); } }
+
+/* 舞廳燈球：從天花板垂下的旋轉鏡面球，彩色光點掃過整個客廳 */
+.disco { inset: 0; --bx: 66%; --by: 17%; }
+.disco[hidden] { display: none; }
+.disco-veil { position: absolute; inset: 0; background: #0a051440; }
+.disco-cord { position: absolute; left: var(--bx); top: 0; width: 2px; height: calc(var(--by) - var(--W) * .008); background: linear-gradient(#0000, #1a1410 30%); transform: translateX(-50%); }
+.disco-ball {
+  position: absolute; left: var(--bx); top: var(--by); width: calc(var(--W) * .055); aspect-ratio: 1;
+  transform: translateX(-50%); border-radius: 50%;
+  box-shadow: 0 0 calc(var(--W) * .025) #cfe8ff44, 0 0 calc(var(--W) * .006) #ffffff66;
+}
+.disco-ball canvas { display: block; width: 100%; height: 100%; }
+/* 球頂的吊環 */
+.disco-ring {
+  position: absolute; left: var(--bx); top: calc(var(--by) - var(--W) * .009); width: calc(var(--W) * .008); aspect-ratio: 1;
+  transform: translateX(-50%); border-radius: 50%; border: 2px solid #b9bcc4; box-shadow: 0 0 3px #000a;
+}
+.disco-ball b { position: absolute; z-index: 1; width: 30%; aspect-ratio: 1; background: radial-gradient(#fff 0 6%, transparent 7%), linear-gradient(#0000 47%, #fff 50%, #0000 53%), linear-gradient(90deg, #0000 47%, #fff 50%, #0000 53%); opacity: 0; animation: twinkle 2.4s ease-in-out infinite; }
+.disco-ball b:nth-child(2) { left: 20%; top: 18%; }
+.disco-ball b:nth-child(3) { left: 55%; top: 45%; animation-delay: -.8s; }
+.disco-ball b:nth-child(4) { left: 28%; top: 58%; animation-delay: -1.6s; }
+@keyframes twinkle { 50% { opacity: 1; transform: scale(1.2) rotate(45deg); } }
+/* 光點：放在球心，外層壓扁成橢圓（像投在牆與地板上），內層一直轉 */
+.disco-spots { position: absolute; left: var(--bx); top: calc(var(--by) + var(--W) * .0275); width: 0; height: 0; transform: scaleY(.7); mix-blend-mode: screen; }
+.disco-spin { position: absolute; animation: spin 20s linear infinite; }
+.disco-spin i {
+  position: absolute; left: 0; top: 0; width: calc(var(--W) * var(--s, .02)); aspect-ratio: 1; border-radius: 50%;
+  background: radial-gradient(circle, var(--c) 0, color-mix(in srgb, var(--c) 70%, transparent) 35%, transparent 70%);
+  transform: rotate(var(--a)) translateX(calc(var(--W) * var(--r))) translate(-50%, -50%);
+  animation: spot 1.8s ease-in-out infinite; animation-delay: var(--d);
+}
+@keyframes spot { 50% { opacity: .45; } }
 
 @media (prefers-reduced-motion: reduce) { .fx, .fx * { animation: none !important; } }
 

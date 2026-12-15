@@ -15,7 +15,7 @@ description: 維護「黑膠音樂會」（D:\Personal_Git\vinyl-concert，本�
 | `public/index.html` | 版面：外框、標題與齒輪選單、正在播放、客廳場景、播放列、今晚曲目、對話框（編輯歌曲、設定）、亮度遮罩 `#dimmer` |
 | `public/app.js` | 全部前端邏輯，用 `// ---------- 區塊 ----------` 分段：資料、清單、編輯、朗讀、播放器、選項、設定、CSV、齒輪選單、收放 |
 | `public/style.css` | 復古海報風格，外框與今晚曲目為暗色系（夜間不刺眼）；客廳動態效果（唱片轉、真空管亮、喇叭震、茶杯冒煙、燈光、灰塵）用百分比定位在 `room.jpg` 上 |
-| `public/img/room.jpg` | 寫實客廳照（2456×944）。牆上經文畫（以賽亞書 60:19）的暗胡桃木畫框約在 x 1856–2060、y 79–344 |
+| `public/img/room.jpg` | 寫實客廳照（2456×944）。牆上經文畫（以賽亞書 60:19）的暗胡桃木畫框約在 x 1856–2060、y 79–344；左牆天燈照片畫框 x 600–900、y 75–265；左音箱頂上的基督像立式相框約 x 58–166、y 385–534（斜率 20/260，與音箱正面平行）；象棋已改成白棋身紅／黑字。使用者同意把自己的照片放進公開 repo |
 | `config.json` | 本機設定，**不進 git**：`geminiKey`、`geminiModel`（簡介模型）、`ttsModel`（語音模型）、`csvFolder`（歌單資料夾，沒設就用 `server.js` 的 `DEFAULT_CSV_FOLDER`，即使用者的 Google 雲端硬碟資料夾；注意路徑中 `Obsidian  repository` 是兩個空格） |
 | `tts-cache/` | 語音快取，**不進 git**。檔名是「聲音＋風格指示＋稿子」的 SHA-1 |
 | `start.bat` | 使用者平常的啟動方式：裝套件、開瀏覽器、跑 `node server.js` |
@@ -37,6 +37,12 @@ description: 維護「黑膠音樂會」（D:\Personal_Git\vinyl-concert，本�
 
 - 簡介念完後由程式自動 `loadVideoById`，瀏覽器可能擋下自動播放（影片狀態停在 -1 未開始，畫面卻寫「播放中」）。`watchAutoplay()` 在 6 秒後檢查，沒在播就切成暫停、提示「瀏覽器擋下自動播放，請按 ▶ 開始」並讓 ▶ 閃爍；按 ▶ 會 `unMute()` + `playVideo()`。
 - 測試播放可用 Chrome DevTools Protocol（無頭 Chrome `--remote-debugging-port`），讀 `phase`、`player.getPlayerState()`、`player.getCurrentTime()`；加 `--autoplay-policy=document-user-activation-required` 並用程式呼叫 `playSong()` 可重現被擋的情況。
+
+## 動態效果與載入條
+
+- 舞廳燈球（`settings.disco`、勾選框 `#optDisco`）：鏡面球用 canvas 畫（`discoBall`，約 30 fps，只在勾選時跑），彩色光點是 `#discoSpin` 裡 JS 產生的 `<i>`，用 CSS 旋轉；大小以 `--W`（客廳圖寬）計算。
+- 喇叭震動 `.woofer`（左）與 `.woofer.w2`（右，用 clip-path 裁掉被沙發擋住的部分）；冒煙 `.steam.s1–s4`（s3 是茶壺嘴）。
+- 載入條 `showLoading(預估秒數, 說明)`／`hideLoading()`：語音與影片都沒有真正進度，百分比往 99% 慢慢爬並顯示已等秒數。語音 90 秒逾時改用瀏覽器語音（背景繼續產生），影片 20 秒沒開始就收起並請使用者按 ▶。
 
 ## 語音朗讀注意事項
 

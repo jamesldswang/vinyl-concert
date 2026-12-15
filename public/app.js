@@ -17,7 +17,7 @@ const HEADER_ALIASES = {
 
 // ---------- 資料 ----------
 let songs = load("vinyl.songs", []);
-let settings = Object.assign({ seconds: 60, rate: 1, voice: "", engine: "gemini", ttsVoice: "Kore", loop: "none", intro: true, speak: true, video: false, bright: 100 },
+let settings = Object.assign({ seconds: 60, rate: 1, voice: "", engine: "gemini", ttsVoice: "Kore", loop: "none", intro: true, speak: true, video: false, disco: false, bright: 100 },
   load("vinyl.settings", {}));
 
 function load(key, fallback) {
@@ -199,8 +199,9 @@ function narrate(text, { onEnd, onProgress, onStatus } = {}) {
     browserSpeak(text, token, done, onProgress);
   };
   if (settings.engine !== "gemini") { browserSpeak(text, token, done, onProgress); return; }
-  onStatus?.("準備自然語音中…（第一次約需 5～20 秒）");
-  fetchTts(text).then((url) => {
+  onStatus?.("準備自然語音中…（第一次約需 10～60 秒）");
+  const TTS_WAIT = 90;
+  Promise.race([fetchTts(text), new Promise((_, no) => setTimeout(() => no(new Error(`自然語音超過 ${TTS_WAIT} 秒還沒好（會在背景繼續準備，下次就快了）`)), TTS_WAIT * 1000))]).then((url) => {
     if (!alive()) return;
     const a = new Audio(url);
     token.audio = a;
@@ -270,6 +271,36 @@ function fillVoices() {
 }
 speechSynthesis.onvoiceschanged = fillVoices;
 
+// ---------- 載入中 ----------
+// 產生語音、影片緩衝都沒有真正的進度可讀，用預估時間讓百分比往 95% 靠近，完成時跳到 100%。
+// 很快就好的（例如有快取）不顯示，免得閃一下。
+let loadTimer = null, loadShowTimer = null, loadHideTimer = null;
+function setLoadPct(p) {
+  $("loadBar").style.width = p + "%";
+  $("loadPct").textContent = Math.floor(p) + "%";
+}
+// expectSec 是大概要多久；超過也不會停在某個數字，會一直慢慢往 99% 爬，下面另外顯示已經等了幾秒
+function showLoading(expectSec, note = "") {
+  hideLoading(true);
+  const t0 = performance.now();
+  setLoadPct(0);
+  $("loadNote").textContent = note;
+  loadShowTimer = setTimeout(() => { $("loading").hidden = false; }, 400);
+  loadTimer = setInterval(() => {
+    const sec = (performance.now() - t0) / 1000;
+    setLoadPct(99 * (1 - Math.exp(-sec / expectSec)));
+    if (sec >= 3) $("loadNote").textContent = `${note}已等 ${Math.floor(sec)} 秒`;
+  }, 200);
+}
+function hideLoading(now = false) {
+  if (!loadTimer && !loadShowTimer && !now) return;
+  clearInterval(loadTimer); clearTimeout(loadShowTimer); clearTimeout(loadHideTimer);
+  loadTimer = loadShowTimer = loadHideTimer = null;
+  if (now || $("loading").hidden) { $("loading").hidden = true; return; }
+  setLoadPct(100);
+  loadHideTimer = setTimeout(() => { $("loading").hidden = true; }, 500);
+}
+
 // ---------- 播放器 ----------
 let player = null, playerReady = false, pendingVideo = null;
 let phase = "idle";               // idle | intro | playing | paused | introPaused
@@ -281,12 +312,14 @@ window.onYouTubeIframeAPIReady = () => {
     events: {
       onReady: () => { playerReady = true; if (pendingVideo) { player.loadVideoById(pendingVideo); pendingVideo = null; } },
       onStateChange: (e) => {
+        if (e.data === YT.PlayerState.PLAYING || e.data === YT.PlayerState.PAUSED || e.data === YT.PlayerState.ENDED) hideLoading();
         if (e.data === YT.PlayerState.PLAYING) setPhase("playing");
         else if (e.data === YT.PlayerState.PAUSED && phase === "playing") setPhase("paused");
         else if (e.data === YT.PlayerState.ENDED && phase !== "idle") onSongEnd();
       },
       onError: (e) => {
         const msg = { 2: "連結無效", 5: "播放器錯誤", 100: "影片不存在或已下架", 101: "影片不允許嵌入播放", 150: "影片不允許嵌入播放", 153: "請用 start.bat 開啟（不要直接開 html 檔）" }[e.data] || "無法播放";
+        hideLoading(true);
         $("phase").textContent = `⚠ ${msg}，3 秒後換下一首`;
         setTimeout(() => onSongEnd(true), 3000);
       },
@@ -315,12 +348,14 @@ function setPhase(p) {
   $("stage").classList.toggle("playing", p === "playing");
   $("stage").classList.toggle("in-intro", p === "intro");
   $("btnSkip").disabled = !(p === "intro" || p === "introPaused");
+  if (p === "idle") hideLoading(true);
 }
 
 function stopIntro() {
   clearInterval(introTimer); introTimer = null;
   clearTimeout(introEndTimer); introEndTimer = null;
   stopNarration();
+  hideLoading(true);
   $("introBox").hidden = true;
 }
 
@@ -352,8 +387,11 @@ function startIntro(s) {
     let note = "";
     setIntroStatus("朗讀簡介中，唸完後開始播放", 1);
     narrate(text, {
-      onStatus: (m) => { if (m.startsWith("⚠")) note = m + "。"; setIntroStatus(m); },
-      onProgress: (remain, frac) => setIntroStatus(`${note}朗讀中，約 ${Math.max(1, Math.ceil(remain))} 秒後開始播放`, 1 - frac),
+      onStatus: (m) => {
+        if (m.startsWith("⚠")) { note = m + "。"; hideLoading(true); } else showLoading(30, "正在產生語音（第一次較久）…");
+        setIntroStatus(m);
+      },
+      onProgress: (remain, frac) => (hideLoading(), setIntroStatus(`${note}朗讀中，約 ${Math.max(1, Math.ceil(remain))} 秒後開始播放`, 1 - frac)),
       onEnd: () => {
         setIntroStatus("即將開始播放…", 0);
         introEndTimer = setTimeout(() => { stopIntro(); startVideo(); }, 1500);
@@ -396,6 +434,7 @@ function startVideo() {
   const vid = videoId(s?.youtube);
   if (!vid) { $("phase").textContent = "⚠ 沒有有效的 YouTube 連結"; return; }
   setPhase("playing");
+  showLoading(4, "正在載入影片…");
   if (playerReady) player.loadVideoById(vid); else pendingVideo = vid;
   prefetchNext();
   watchAutoplay(vid);
@@ -403,18 +442,29 @@ function startVideo() {
 
 // 簡介念完後是程式自動開始播歌，瀏覽器有時會擋下（畫面寫播放中，影片卻沒動）。
 // 6 秒後檢查一次：沒在播就明確提示，按 ▶ 即可開始（按鍵是使用者操作，瀏覽器會放行）
-let autoplayTimer = null;
+let autoplayTimer = null, slowVideoTimer = null;
 function watchAutoplay(vid) {
   clearTimeout(autoplayTimer);
   autoplayTimer = setTimeout(() => {
     if (phase !== "playing" || !playerReady) return;
     const st = player.getPlayerState?.();
     if (st === YT.PlayerState.PLAYING || st === YT.PlayerState.BUFFERING) return;
+    hideLoading(true);
     if (player.getVideoData?.().video_id !== vid) player.cueVideoById(vid);
     setPhase("paused");
     $("phase").textContent = "⏸ 瀏覽器擋下自動播放，請按 ▶ 開始";
     $("btnPlay").classList.add("nudge");
   }, 6000);
+  // 一直在緩衝（網路慢）：20 秒後收起載入條，請使用者按 ▶ 再試
+  clearTimeout(slowVideoTimer);
+  slowVideoTimer = setTimeout(() => {
+    if (phase !== "playing" || !playerReady || player.getPlayerState?.() === YT.PlayerState.PLAYING || $("loading").hidden) return;
+    hideLoading(true);
+    player.pauseVideo?.();
+    setPhase("paused");
+    $("phase").textContent = "⏸ 影片載入太久，請按 ▶ 再試";
+    $("btnPlay").classList.add("nudge");
+  }, 20000);
 }
 
 function nextId(step = 1) {
@@ -472,6 +522,83 @@ bindCheck("optIntro", "intro");
 bindCheck("optSpeak", "speak");
 bindCheck("optVideo", "video", () => $("videoWrap").classList.toggle("show", settings.video));
 $("videoWrap").classList.toggle("show", settings.video);
+
+// 舞廳燈球：光點一次產生，散在不同角度與距離（最遠約整個客廳寬）
+{
+  const colors = ["#ff3b3b", "#3b8bff", "#3bff6e", "#ff3bd8", "#ffe23b", "#3bf3ff", "#ff8a3b", "#a53bff"];
+  let html = "";
+  for (let k = 0; k < 90; k++) {
+    const a = (k * 137.5) % 360, r = 0.04 + Math.sqrt(((k * 37) % 90) / 90) * 0.78, size = 0.018 + (k % 4) * 0.008;
+    html += `<i style="--a:${a}deg;--r:${r.toFixed(3)};--s:${size.toFixed(3)};--c:${colors[k % colors.length]};--d:${(-(k % 9) * 0.2).toFixed(1)}s"></i>`;
+  }
+  $("discoSpin").innerHTML = html;
+}
+
+// 鏡面球：用 canvas 畫一格一格的小鏡片貼在球面上，邊轉邊反光
+const discoBall = (() => {
+  const cv = $("discoCanvas"), ctx = cv.getContext("2d");
+  const BANDS = 22;                                  // 緯度分幾圈
+  const rand = (i, j) => { const x = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return x - Math.floor(x); };
+  const L = [-0.45, 0.55, 0.7];                      // 光源方向（左上前方）
+  const len = Math.hypot(...L); L.forEach((v, i) => (L[i] = v / len));
+  let rot = 0, last = 0, raf = 0;
+  function draw() {
+    const size = Math.round(cv.clientWidth * devicePixelRatio);
+    if (!size) return;
+    if (cv.width !== size) cv.width = cv.height = size;
+    const R = size / 2, c = R;
+    ctx.clearRect(0, 0, size, size);
+    ctx.fillStyle = "#1c1d22";                       // 鏡片之間的縫
+    ctx.beginPath(); ctx.arc(c, c, R, 0, Math.PI * 2); ctx.fill();
+    for (let i = 0; i < BANDS; i++) {
+      const la0 = -Math.PI / 2 + (i / BANDS) * Math.PI, la1 = la0 + Math.PI / BANDS, lam = (la0 + la1) / 2;
+      const n = Math.max(6, Math.round(BANDS * 2 * Math.cos(lam)));
+      for (let j = 0; j < n; j++) {
+        const lo0 = (j / n) * Math.PI * 2 + rot, lo1 = lo0 + (Math.PI * 2) / n, lom = (lo0 + lo1) / 2;
+        const nx = Math.cos(lam) * Math.sin(lom), ny = Math.sin(lam), nz = Math.cos(lam) * Math.cos(lom);
+        if (nz <= 0.02) continue;
+        // 四個角，往中心縮一點留出縫
+        const pts = [[la0, lo0], [la0, lo1], [la1, lo1], [la1, lo0]].map(([la, lo]) => {
+          const x = Math.cos(la) * Math.sin(lo), y = Math.sin(la);
+          return [c + R * (x * 0.86 + nx * 0.14), c - R * (y * 0.86 + ny * 0.14)];
+        });
+        // 亮度：每片鏡子反射到的環境不同（固定的隨機值）＋ 正對光源時閃亮 ＋ 邊緣變暗
+        const dot = nx * L[0] + ny * L[1] + nz * L[2];
+        const spec = Math.pow(Math.max(0, 2 * dot * nz - L[2]), 24);
+        let v = 70 + rand(i, j) * 150 + spec * 400;
+        v *= 0.45 + 0.55 * Math.pow(nz, 0.6);
+        v = Math.min(255, v);
+        // 右側邊緣帶一點青藍反光
+        const tint = Math.max(0, nx - 0.55) * 1.6;
+        const r = v * (1 - tint * 0.5), g = Math.min(255, v * (1 + tint * 0.15)), b = Math.min(255, v * (1 + tint * 0.4));
+        ctx.fillStyle = `rgb(${r | 0},${g | 0},${b | 0})`;
+        ctx.beginPath(); ctx.moveTo(...pts[0]); for (const p of pts.slice(1)) ctx.lineTo(...p); ctx.closePath(); ctx.fill();
+      }
+    }
+    // 整顆球的柔光
+    const gl = ctx.createRadialGradient(c * 0.7, c * 0.6, 0, c, c, R);
+    gl.addColorStop(0, "#ffffff40"); gl.addColorStop(0.5, "#ffffff00"); gl.addColorStop(1, "#00000055");
+    ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(c, c, R, 0, Math.PI * 2); ctx.fill();
+  }
+  function loop(t) {
+    raf = requestAnimationFrame(loop);
+    if (t - last < 33) return;                       // 約 30 fps 就夠
+    rot += Math.min(t - last, 100) / 1000 * 0.5;     // 每秒轉約 0.5 弧度
+    last = t;
+    draw();
+  }
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  return {
+    start() { if (!raf) { last = performance.now(); draw(); if (!reduce) raf = requestAnimationFrame(loop); } },
+    stop() { cancelAnimationFrame(raf); raf = 0; },
+    draw,
+  };
+})();
+new ResizeObserver(() => discoBall.draw()).observe($("discoCanvas"));
+
+const applyDisco = () => { $("disco").hidden = !settings.disco; settings.disco ? discoBall.start() : discoBall.stop(); };
+bindCheck("optDisco", "disco", applyDisco);
+applyDisco();
 
 // 亮度：用半透明黑色遮罩調暗整個畫面（含影片），晚上比較不刺眼
 function applyBright() {

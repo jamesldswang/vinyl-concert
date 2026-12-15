@@ -59,15 +59,32 @@
       <div class="video-wrap" id="videoWrap"><div id="player"></div></div>
     </div>
 
+    <!-- 載入中：產生語音或影片緩衝時顯示 -->
+    <div class="loading" id="loading" hidden role="status">
+      <p>音樂準備中請耐心等候!!</p>
+      <div class="load-track"><div class="load-bar" id="loadBar"></div></div>
+      <span id="loadPct">0%</span>
+      <small id="loadNote"></small>
+    </div>
+
     <!-- 客廳場景（插畫＋動態效果） -->
     <div class="room" aria-hidden="true">
       <div class="room-img">
         <div class="fx lampglow"></div><div class="fx lampglow l2"></div>
         <div class="fx tube t1"></div><div class="fx tube t2"></div>
         <div class="fx disc"><div class="disc-label"></div></div>
-        <div class="fx woofer"></div>
+        <div class="fx woofer"></div><div class="fx woofer w2"></div>
         <svg class="fx steam s1" viewBox="0 0 50 90"><path d="M20 88q-8-12 0-24t0-24t0-24"/><path d="M32 86q-8-12 0-24t0-24"/></svg>
         <svg class="fx steam s2" viewBox="0 0 50 90"><path d="M20 88q-8-12 0-24t0-24t0-24"/><path d="M32 86q-8-12 0-24t0-24"/></svg>
+        <svg class="fx steam s4" viewBox="0 0 50 90"><path d="M20 88q-8-12 0-24t0-24t0-24"/><path d="M32 86q-8-12 0-24t0-24"/></svg>
+        <svg class="fx steam s3" viewBox="0 0 50 90"><path d="M20 88q-8-12 0-24t0-24t0-24"/><path d="M26 84q-8-12 0-24t0-24"/></svg>
+        <div class="fx disco" id="disco" hidden>
+          <div class="disco-veil"></div>
+          <div class="disco-spots"><div class="disco-spin" id="discoSpin"></div></div>
+          <div class="disco-cord"></div>
+          <div class="disco-ring"></div>
+          <div class="disco-ball"><canvas id="discoCanvas"></canvas><b></b><b></b><b></b></div>
+        </div>
         <div class="fx dust"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
       </div>
     </div>
@@ -90,6 +107,7 @@
       <label><input type="checkbox" id="optIntro" checked> 播放前簡介</label>
       <label><input type="checkbox" id="optSpeak" checked> 語音朗讀</label>
       <label><input type="checkbox" id="optVideo"> 顯示影片</label>
+      <label><input type="checkbox" id="optDisco"> 舞廳燈球</label>
       <label class="bright" title="調暗整個畫面，晚上比較不刺眼">☀ 亮度
         <input type="range" id="optBright" min="30" max="100" step="5" value="100"><span id="brightVal">100%</span>
       </label>
