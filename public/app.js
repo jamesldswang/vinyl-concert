@@ -2,8 +2,8 @@
 "use strict";
 
 const $ = (id) => document.getElementById(id);
-const FIELDS = ["title", "youtube", "composer", "lyricist", "singer", "year", "lang", "background", "intro"];
-const CSV_HEADERS = ["歌名", "YouTube連結", "作曲", "作詞", "演唱者", "年份", "語言", "背景", "簡介稿", "播放"];
+const FIELDS = ["title", "youtube", "composer", "lyricist", "singer", "year", "lang", "background", "intro", "fav"];
+const CSV_HEADERS = ["歌名", "YouTube連結", "作曲", "作詞", "演唱者", "年份", "語言", "背景", "簡介稿", "喜好度", "播放"];
 const HEADER_ALIASES = {
   title: ["歌名", "title", "歌曲", "song"],
   youtube: ["youtube連結", "youtube", "連結", "url", "link"],
@@ -14,17 +14,29 @@ const HEADER_ALIASES = {
   lang: ["語言", "语言", "language", "lang"],
   background: ["背景", "background"],
   intro: ["簡介稿", "簡介", "intro", "script"],
+  fav: ["喜好度", "喜好", "favorite", "fav", "rating"],
 };
+// 喜好度：H 高、M 中、L 低，空白是未評
+const FAV_LEVELS = ["H", "M", "L"];
+const FAV_RANK = { H: 3, M: 2, L: 1 };
+const parseFav = (v) => { v = String(v || "").trim().toUpperCase().charAt(0); return FAV_RANK[v] ? v : ""; };
 
 // ---------- 資料 ----------
 let songs = load("vinyl.songs", []);
-let settings = Object.assign({ seconds: 60, rate: 1, voice: "", engine: "gemini", ttsVoice: "Kore", loop: "none", intro: true, speak: true, video: false, disco: false, bright: 100, uiLang: "zh-TW", introLang: "ui", langFilter: "" },
+let settings = Object.assign({ seconds: 60, rate: 1, voice: "", engine: "gemini", ttsVoice: "Kore", loop: "none", intro: true, speak: true, video: false, disco: false, bright: 100, uiLang: "zh-TW", introLang: "ui", langFilter: "", favFilter: "",
+  // 歌單來源：source "sheet" 表示目前清單是從 Google 試算表的分頁載入（sheetTab 是選單值："today" 或分頁 gid）
+  source: "", sheetTab: "today", sheetGid: "", sheetName: "", sheetHeader: [], sheetDirty: false, sheetHash: "" },
   load("vinyl.settings", {}));
 
 function load(key, fallback) {
   try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; }
 }
-function saveSongs() { localStorage.setItem("vinyl.songs", JSON.stringify(songs)); renderList(); }
+function saveSongs() {
+  localStorage.setItem("vinyl.songs", JSON.stringify(songs));
+  // 試算表的歌單在本機改過、還沒存回：下次開網頁先不自動重新載入，免得改的東西不見
+  if (settings.source === "sheet" && !settings.sheetDirty) { settings.sheetDirty = true; saveSettings(); }
+  renderList();
+}
 function saveSettings() { localStorage.setItem("vinyl.settings", JSON.stringify(settings)); }
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
@@ -95,12 +107,15 @@ let currentId = null;
 const isOn = (s) => s.enabled !== false;
 // 語言篩選：只顯示、只播放符合的歌（"" 全部，"none" 未分類）
 const matchLang = (s) => !settings.langFilter || (settings.langFilter === "none" ? !s.lang : s.lang === settings.langFilter);
-const inPool = (s) => isOn(s) && matchLang(s);
+// 喜好度篩選：選 M 就播 H 和 M（"" 全部都播，未評的歌只在全部時播）
+const matchFav = (s) => !settings.favFilter || (FAV_RANK[s.fav] || 0) >= FAV_RANK[settings.favFilter];
+const matchFilter = (s) => matchLang(s) && matchFav(s);
+const inPool = (s) => isOn(s) && matchFilter(s);
 // 開始播放的第一首：隨機模式也隨機挑（沒播過的優先），否則從清單第一首有勾選的開始
 const firstOn = () => settings.loop === "shuffle" && songs.filter(inPool).length > 1 ? pickShuffle(songs.filter(inPool)) : songs.find(inPool)?.id;
 
 function visibleSongs(q = $("search").value.trim().toLowerCase()) {
-  return songs.filter((s) => matchLang(s) && (!q || [s.title, s.singer, s.composer, s.lyricist].join(" ").toLowerCase().includes(q)));
+  return songs.filter((s) => matchFilter(s) && (!q || [s.title, s.singer, s.composer, s.lyricist].join(" ").toLowerCase().includes(q)));
 }
 
 function renderList() {
@@ -119,7 +134,7 @@ function renderList() {
     pick.addEventListener("click", (e) => e.stopPropagation());
     pick.addEventListener("change", () => { s.enabled = pick.checked; saveSongs(); });
     li.querySelector(".t").textContent = s.title;
-    li.querySelector(".s").textContent = [s.singer, s.year, langShort(s.lang)].filter(Boolean).join(" · ") || "—";
+    li.querySelector(".s").textContent = [s.singer, s.year, langShort(s.lang), s.fav && tr("favTag", { v: s.fav })].filter(Boolean).join(" · ") || "—";
     li.addEventListener("click", (e) => {
       const op = e.target.dataset?.op;
       if (!op) return playSong(s.id);
@@ -132,7 +147,7 @@ function renderList() {
     });
     ol.appendChild(li);
   }
-  const pool = songs.filter(matchLang), on = pool.filter(isOn).length;
+  const pool = songs.filter(matchFilter), on = pool.filter(isOn).length;
   $("count").textContent = on === pool.length ? tr("countAll", { n: pool.length }) : tr("countOn", { on, n: pool.length });
   const vis = shown.filter(isOn).length;
   $("checkAll").checked = shown.length > 0 && vis === shown.length;
@@ -144,6 +159,7 @@ $("checkAll").addEventListener("change", () => {
   for (const s of visibleSongs()) s.enabled = $("checkAll").checked;
   saveSongs();
 });
+$("favFilter").addEventListener("change", () => { settings.favFilter = $("favFilter").value; saveSettings(); renderList(); });
 $("langFilter").addEventListener("change", () => { settings.langFilter = $("langFilter").value; saveSettings(); renderList(); });
 $("search").addEventListener("input", renderList);
 
@@ -160,7 +176,13 @@ function openEditor(song) {
   setHint("");
   $("dlgSong").showModal();
 }
-$("btnAdd").onclick = () => openEditor(null);
+// 沒設定 Gemini API 金鑰就不能新增歌曲（編輯、刪除等其他功能照常）
+$("btnAdd").onclick = async () => {
+  const d = await fetch("/api/config").then((r) => r.json()).catch(() => null);
+  if (!d) return alert(tr("noServerAlert"));
+  if (!d.hasKey) return alert(tr("needKeyToAdd"));
+  openEditor(null);
+};
 
 $("dlgSong").addEventListener("close", () => {
   if ($("dlgSong").returnValue !== "save") return;
@@ -171,8 +193,8 @@ $("dlgSong").addEventListener("close", () => {
   // 先在背景把這首的簡介語音準備好
   if (settings.engine === "gemini" && settings.speak) fetchTts(introScript(data), scriptLang(data)).catch(() => {});
   if (editing && editing.id === currentId) showInfo(editing);
-  // 順便問要不要存進歌單資料夾（直接覆寫，不再另外確認）
-  if (confirm(tr(editing ? "savedAskEdit" : "savedAskAdd", { t: data.title, f: CSV_NAME }))) saveToFolder();
+  // 順便問要不要存檔（試算表的歌單存回試算表，其他存進歌單資料夾；直接覆寫，不再另外確認）
+  if (confirm(tr(editing ? "savedAskEdit" : "savedAskAdd", { t: data.title, f: saveTarget() }))) saveOut();
 });
 
 form.addEventListener("submit", (e) => {
@@ -729,7 +751,11 @@ $("btnSettings").onclick = () => {
   $("setEngine").value = settings.engine; $("setTtsVoice").value = settings.ttsVoice;
   $("setUiLang").value = settings.uiLang; $("setIntroLang").value = settings.introLang;
   fillVoices(); refreshKeyStatus(); $("dlgSettings").showModal();
-  fetch("/api/config").then((r) => r.json()).then((d) => { $("setCsvFolder").value = $("setCsvFolder").dataset.was = d.csvFolder || ""; }).catch(() => {});
+  fetch("/api/config").then((r) => r.json()).then((d) => {
+    $("setCsvFolder").value = $("setCsvFolder").dataset.was = d.csvFolder || "";
+    $("setSheetUrl").value = $("setSheetUrl").dataset.was = d.sheetId ? `https://docs.google.com/spreadsheets/d/${d.sheetId}/edit` : "";
+    $("setScriptUrl").value = $("setScriptUrl").dataset.was = d.scriptUrl || "";
+  }).catch(() => {});
 };
 $("dlgSettings").addEventListener("close", async () => {
   settings.seconds = Math.min(180, Math.max(10, Number($("setSeconds").value) || 60));
@@ -745,6 +771,12 @@ $("dlgSettings").addEventListener("close", async () => {
   if (folder !== ($("setCsvFolder").dataset.was ?? folder)) {
     const d = await postJson("/api/csv-folder", { folder }).catch(() => null);
     if (d && !d.exists) alert(tr("folderMissing", { f: d.csvFolder }));
+  }
+  const sheet = $("setSheetUrl").value.trim(), script = $("setScriptUrl").value.trim();
+  if (sheet !== ($("setSheetUrl").dataset.was ?? sheet) || script !== ($("setScriptUrl").dataset.was ?? script)) {
+    const d = await postJson("/api/sheet-config", { sheet, script }).catch(() => ({ error: tr("noServerAlert") }));
+    if (d.error) alert(d.error);
+    initSheet();
   }
 });
 // 介面語言一換就套用（不用等按「完成」）
@@ -803,28 +835,54 @@ $("fileCsv").onchange = async () => {
   if (file) importCsv(await file.arrayBuffer());
 };
 
+const normHead = (h) => String(h ?? "").trim().toLowerCase().replace(/\s/g, "");
+const PLAY_HEADS = ["播放", "勾選", "enabled", "play"];
+const SEQ_HEADS = ["序號", "no", "#"];
+
+// 表格列 → 歌曲。表頭不一定在第一列（試算表上面可能有標題、統計），找有「歌名」的那一列。
+// 播放器沒有的欄位（例如「分類」）存在 s.extra，寫回試算表時原樣帶回
+function parseSongs(rows) {
+  const hi = rows.findIndex((r) => r.some((c) => HEADER_ALIASES.title.includes(normHead(c))));
+  if (hi < 0) return { error: rows.length < 2 ? "csvNoData" : "csvNeedCols" };
+  const rawHeader = rows[hi].map((h) => String(h ?? "").trim());
+  const header = rawHeader.map(normHead);
+  const col = {};
+  for (const f of FIELDS) col[f] = header.findIndex((h) => HEADER_ALIASES[f].includes(h));
+  const playCol = header.findIndex((h) => PLAY_HEADS.includes(h));
+  if (col.youtube < 0) return { error: "csvNeedCols" };
+  const used = new Set([...Object.values(col), playCol]);
+  const body = rows.slice(hi + 1);
+  const list = body.map((r) => {
+    const s = { id: newId() };
+    for (const f of FIELDS) s[f] = col[f] >= 0 ? (r[col[f]] ?? "").trim() : "";
+    s.lang = parseLang(s.lang);
+    s.fav = parseFav(s.fav);
+    if (playCol >= 0) {
+      const v = (r[playCol] ?? "").trim();
+      s.enabled = !/^(否|不|0|false|no|n|x|off)$/i.test(v);
+    }
+    const extra = {};
+    rawHeader.forEach((h, i) => { if (h && !used.has(i) && !SEQ_HEADS.includes(normHead(h)) && (r[i] ?? "") !== "") extra[h] = r[i]; });
+    if (Object.keys(extra).length) s.extra = extra;
+    return s;
+  }).filter((s) => s.title && videoId(s.youtube));
+  return { list, header: rawHeader, skipped: body.length - list.length };
+}
+
 // 解碼（UTF-8，不行就當舊版 Excel 的 Big5）後匯入
 function importCsv(buf) {
   let text = new TextDecoder("utf-8").decode(buf);
   if (text.includes("\uFFFD")) text = new TextDecoder("big5").decode(buf);
-  const rows = parseCsv(text);
-  if (rows.length < 2) return alert(tr("csvNoData"));
-  const header = rows[0].map((h) => h.trim().toLowerCase().replace(/\s/g, ""));
-  const col = {};
-  for (const f of FIELDS) col[f] = header.findIndex((h) => HEADER_ALIASES[f].includes(h));
-  const playCol = header.findIndex((h) => ["播放", "勾選", "enabled", "play"].includes(h));
-  if (col.title < 0 || col.youtube < 0) return alert(tr("csvNeedCols"));
-  const imported = rows.slice(1).map((r) => {
-    const s = { id: newId() };
-    for (const f of FIELDS) s[f] = col[f] >= 0 ? (r[col[f]] ?? "").trim() : "";
-    s.lang = parseLang(s.lang);
-    if (playCol >= 0) s.enabled = !/^(否|不|0|false|no|n|x)$/i.test((r[playCol] ?? "").trim());
-    return s;
-  }).filter((s) => s.title && videoId(s.youtube));
-  const skipped = rows.length - 1 - imported.length;
+  const res = parseSongs(parseCsv(text));
+  if (res.error) return alert(tr(res.error));
+  const { list: imported, skipped } = res;
   if (!imported.length) return alert(tr("csvNothing"));
   const replace = songs.length && confirm(tr("csvReplace", { n: imported.length }));
   songs = replace ? imported : songs.concat(imported);
+  // 改用 CSV 的歌單：之後存檔存到資料夾，不再寫回試算表
+  Object.assign(settings, { source: "", sheetDirty: false });
+  saveSettings();
+  fillSheetSelect();
   saveSongs();
   alert(tr("csvImported", { n: imported.length }) + (skipped ? tr("csvSkipped", { k: skipped }) : "") + tr("fullStop"));
   return true;
@@ -853,11 +911,145 @@ async function saveToFolder() {
   return true;
 }
 
+// ---------- Google 試算表（每個分頁是一份歌單） ----------
+let sheetCfg = {};      // 伺服器的 sheetId、scriptUrl
+let sheetTabs = [];     // [{gid, name}]
+const WEEKDAYS = ["星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六"];
+const todayTab = () => sheetTabs.find((t) => t.name.includes(WEEKDAYS[new Date().getDay()]));
+const resolveTab = (v) => (v === "today" ? todayTab() : sheetTabs.find((t) => t.gid === v));
+const saveTarget = () => (settings.source === "sheet" ? settings.sheetName : CSV_NAME);
+const saveOut = () => (settings.source === "sheet" ? saveToSheet() : saveToFolder());
+
+async function initSheet() {
+  try { sheetCfg = await (await fetch("/api/config")).json(); } catch { return; }
+  const on = !!(sheetCfg.sheetId || sheetCfg.scriptUrl);
+  $("sheetBar").hidden = $("btnSheetSave").hidden = !on;
+  sheetTabs = [];
+  if (!on) return fillSheetSelect();
+  try {
+    const d = await (await fetch("/api/sheet/tabs")).json();
+    if (d.error) throw new Error(d.error);
+    sheetTabs = d.tabs;
+  } catch (e) { fillSheetSelect(); return toast(tr("sheetTabsFail", { e: e.message })); }
+  fillSheetSelect();
+  // 試算表為主：每次開網頁重新載入（「今天」會自動換成當天的分頁）
+  if (settings.source === "sheet") {
+    if (!settings.sheetDirty) return loadSheetTab(settings.sheetTab);
+    // 本機有沒存回的修改：先保留；若試算表這段時間被改過（例如另一個 AI 換了曲子）就提醒
+    const now = await readSheetText(settings.sheetGid).catch(() => null);
+    toast(tr(now !== null && hashText(now) !== settings.sheetHash ? "sheetDirtyChanged" : "sheetDirtyKept"), 6000);
+  }
+}
+
+function fillSheetSelect() {
+  const sel = $("sheetTab");
+  if (!sel) return;
+  const t = todayTab(), items = [];
+  if (settings.source !== "sheet") items.push(["", tr("sheetPick")]);
+  if (t) items.push(["today", tr("sheetToday", { t: t.name })]);
+  items.push(...sheetTabs.map((x) => [x.gid, x.name]));
+  fillSelect(sel, items, settings.source === "sheet" ? settings.sheetTab : "");
+}
+
+async function readSheetText(gid) {
+  const r = await fetch("/api/sheet/read?gid=" + gid);
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || r.status);
+  return r.text();
+}
+// 記下載入時分頁內容的雜湊，存回前比對，知道試算表有沒有在這段時間被別人（或另一個 AI）改過
+function hashText(s) {
+  let h = 5381;
+  for (let i = 0; i < s.length; i++) h = (h * 33 + s.charCodeAt(i)) | 0;
+  return (h >>> 0).toString(36) + ":" + s.length;
+}
+
+async function loadSheetTab(v) {
+  const tab = resolveTab(v);
+  if (!tab) return fillSheetSelect();
+  let text;
+  try { text = await readSheetText(tab.gid); } catch (e) { fillSheetSelect(); return alert(tr("sheetReadFail", { t: tab.name, e: e.message })); }
+  const res = parseSongs(parseCsv(text));
+  if (res.error) { fillSheetSelect(); return alert(tr(res.error)); }
+  // 同一首歌沿用原本的 id，隨機播放「這一輪播過」的紀錄才不會不見
+  const old = new Map(songs.map((s) => [videoId(s.youtube) + "|" + s.title, s.id])), taken = new Set();
+  for (const s of res.list) {
+    const id = old.get(videoId(s.youtube) + "|" + s.title);
+    if (id && !taken.has(id)) s.id = id;
+    taken.add(s.id);
+  }
+  songs = res.list;
+  Object.assign(settings, { source: "sheet", sheetTab: v, sheetGid: tab.gid, sheetName: tab.name, sheetHeader: res.header, sheetHash: hashText(text) });
+  localStorage.setItem("vinyl.songs", JSON.stringify(songs));
+  settings.sheetDirty = false;
+  saveSettings();
+  fillSheetSelect();
+  renderList();
+  toast(tr("sheetLoaded", { t: tab.name, n: songs.length }));
+}
+
+// 依分頁原本的表頭排出每一列；播放器沒有的欄位用 s.extra 原樣帶回，序號重新編。
+// 新歌的「分類」填這個分頁最常見的分類，其他欄位（例如 Favorite）留空
+const CAT_HEADS = ["分類", "分类", "category"];
+function buildSheetRows() {
+  const header = settings.sheetHeader?.length ? settings.sheetHeader : CSV_HEADERS;
+  const common = {};
+  for (const h of header.filter((x) => CAT_HEADS.includes(normHead(x)))) {
+    const count = {};
+    for (const s of songs) if (s.extra?.[h]) count[s.extra[h]] = (count[s.extra[h]] || 0) + 1;
+    common[h] = Object.keys(count).sort((a, b) => count[b] - count[a])[0];
+  }
+  const rows = songs.map((s, i) => header.map((h) => {
+    const n = normHead(h);
+    if (!n) return "";
+    const f = FIELDS.find((k) => HEADER_ALIASES[k].includes(n));
+    if (f === "lang") return LANG_SHORT[s.lang]?.[0] ?? "";
+    if (f) return s[f] ?? "";
+    if (PLAY_HEADS.includes(n)) return isOn(s) ? "On" : "Off";
+    if (SEQ_HEADS.includes(n)) return String(i + 1);
+    return s.extra?.[h] ?? common[h] ?? "";
+  }));
+  return { header, rows };
+}
+
+async function saveToSheet() {
+  if (!sheetCfg.scriptUrl) { alert(tr("sheetNoScript")); return false; }
+  if (settings.source !== "sheet" || !settings.sheetGid) { alert(tr("sheetNoTab")); return false; }
+  // 存回是整個分頁覆寫：試算表在載入後被改過（例如換了曲子），先問，免得把別人的修改蓋掉
+  const now = await readSheetText(settings.sheetGid).catch(() => null);
+  if (now !== null && settings.sheetHash && hashText(now) !== settings.sheetHash && !confirm(tr("sheetChangedAsk", { t: settings.sheetName }))) return false;
+  const d = await postJson("/api/sheet/write?gid=" + settings.sheetGid, buildSheetRows()).catch(() => ({ error: tr("noServerAlert") }));
+  if (d.error) { alert(tr("sheetSaveFail", { e: d.error })); return false; }
+  settings.sheetDirty = false;
+  settings.sheetHash = await readSheetText(settings.sheetGid).then(hashText).catch(() => "");
+  saveSettings();
+  toast(tr("savedTo", { f: settings.sheetName }));
+  return true;
+}
+
+$("sheetTab").onchange = () => {
+  const v = $("sheetTab").value;
+  if (!v) return;
+  if (settings.sheetDirty && !confirm(tr("sheetDirtyAsk"))) return fillSheetSelect();
+  loadSheetTab(v);
+};
+$("btnSheetReload").onclick = () => {
+  const v = settings.source === "sheet" ? settings.sheetTab : $("sheetTab").value;
+  if (!v) return toast(tr("sheetPick"));
+  if (settings.sheetDirty && !confirm(tr("sheetDirtyAsk"))) return;
+  loadSheetTab(v);
+};
+$("btnSheetSave").onclick = () => {
+  if (!songs.length) return alert(tr("listEmpty"));
+  saveToSheet();
+};
+
 // 右下角短暫提示，不擋操作
-function toast(msg) {
+function toast(msg, ms = 2600) {
   const t = Object.assign(document.createElement("div"), { className: "toast", textContent: msg });
+  t.style.animationDuration = ms + "ms";
+  t.style.maxWidth = "420px";
   document.body.append(t);
-  setTimeout(() => t.remove(), 2600);
+  setTimeout(() => t.remove(), ms);
 }
 
 // ---------- 齒輪選單 ----------
@@ -917,12 +1109,15 @@ function applyI18n() {
   document.querySelectorAll("[data-i18n-ph]").forEach((el) => (el.placeholder = tr(el.dataset.i18nPh)));
   document.querySelectorAll("[data-i18n-label]").forEach((el) => (el.dataset.label = tr(el.dataset.i18nLabel)));
   fillSelect(form.elements.lang, [["", tr("fLangNone")], ...SONG_LANGS.map((c) => [c, langName(c)])], form.elements.lang.value);
+  fillSelect(form.elements.fav, [["", tr("favNone")], ...FAV_LEVELS.map((v) => [v, tr("fav" + v)])], form.elements.fav.value);
+  fillSelect($("favFilter"), [["", tr("favAll")], ["H", tr("favOnlyH")], ["M", tr("favUpM")], ["L", tr("favUpL")]], settings.favFilter);
   fillSelect($("langFilter"), [["", tr("allLangs")], ...SONG_LANGS.map((c) => [c, langName(c)]), ["none", tr("noLang")]], settings.langFilter);
   fillSelect($("setUiLang"), UI_LANGS, settings.uiLang);
   fillSelect($("uiLangQuick"), UI_LANGS.map(([c, n]) => [c, "🌐 " + n]), settings.uiLang);
   fillSelect($("setIntroLang"), [["ui", tr("introLangUi")], ["song", tr("introLangSong")], ...INTRO_LANGS], $("setIntroLang").value || settings.introLang);
   fillSelect($("setTtsVoice"), TTS_VOICES.map(([v, g, k]) => [v, `${v} — ${tr(g)}・${tr(k)}`]), $("setTtsVoice").value || settings.ttsVoice);
   fillVoices();
+  fillSheetSelect();
   $("btnFull").textContent = tr(document.fullscreenElement ? "exitFullscreen" : "fullscreen");
   applyListCollapsed();
   applyBarCollapsed();
@@ -935,3 +1130,4 @@ function applyI18n() {
 // ---------- 啟動 ----------
 setPhase("idle");
 applyI18n();
+initSheet();

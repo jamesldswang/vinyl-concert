@@ -30,6 +30,7 @@
           <hr>
           <button id="btnFolderLoad" data-i18n="folderLoad">從資料夾載入歌單</button>
           <button id="btnFolderSave" data-i18n="folderSave">存到資料夾</button>
+          <button id="btnSheetSave" data-i18n="sheetSave" hidden>存回試算表</button>
           <button id="btnFull">全螢幕</button>
           <hr>
           <button id="btnSettings" data-i18n="settings">設定</button>
@@ -119,11 +120,18 @@
   <button id="btnList" class="list-toggle" title="收起曲目" aria-expanded="true">&gt;</button>
   <aside class="list">
     <h2 class="list-title" data-i18n="listTitle">今晚曲目</h2>
+    <div class="sheet-bar" id="sheetBar" hidden>
+      <select id="sheetTab" data-i18n-title="sheetTabTitle" title="歌單來源：Google 試算表分頁"></select>
+      <button id="btnSheetReload" data-i18n-title="sheetReload" title="重新從試算表載入">⟳</button>
+    </div>
     <div class="list-head">
       <label class="all" data-i18n-title="selectAllTitle" title="全選／全不選"><input type="checkbox" id="checkAll"> <span data-i18n="selectAll">全選</span></label>
       <input type="search" id="search" data-i18n-ph="searchPh" placeholder="搜尋歌名、演唱者…">
-      <select id="langFilter" class="lang-filter"></select>
       <span id="count"></span>
+    </div>
+    <div class="list-filters">
+      <select id="favFilter" data-i18n-title="favFilterTitle" title="依喜好度篩選播放"></select>
+      <select id="langFilter"></select>
     </div>
     <ol id="songList"></ol>
     <p class="empty" id="emptyHint" data-i18n-html="emptyHint">還沒有歌曲。<br>按右上角的 ⚙ →「新增歌曲」或「匯入 CSV」。</p>
@@ -144,7 +152,10 @@
       <label><span data-i18n="fSinger">演唱者</span><input name="singer"></label>
       <label><span data-i18n="year">年份</span><input name="year"></label>
     </div>
-    <label><span data-i18n="language">語言</span><select name="lang" class="song-lang"></select></label>
+    <div class="row">
+      <label><span data-i18n="language">語言</span><select name="lang" class="song-lang"></select></label>
+      <label><span data-i18n="favLabel">喜好度</span><select name="fav" class="song-lang"></select></label>
+    </div>
     <label><span data-i18n="fBackground">背景</span><textarea name="background" rows="3"></textarea></label>
     <label><span data-i18n="fIntro">簡介朗讀稿（約一分鐘，留空則用上面欄位自動組成）</span><textarea name="intro" rows="6"></textarea></label>
     <p class="hint" id="aiHint"></p>
@@ -183,6 +194,13 @@
       <input type="text" id="setCsvFolder" spellcheck="false">
     </label>
     <p class="hint" data-i18n="folderHint">可以填 Google 雲端硬碟同步資料夾，例如 G:\我的雲端硬碟\…；留空恢復預設。</p>
+    <label><span data-i18n="sheetLabel">Google 試算表網址（每個分頁是一份歌單）</span>
+      <input type="text" id="setSheetUrl" spellcheck="false" placeholder="https://docs.google.com/spreadsheets/d/…">
+    </label>
+    <label><span data-i18n="scriptLabel">Worker 網址（寫回試算表用；也可填 Apps Script 網址）</span>
+      <input type="text" id="setScriptUrl" spellcheck="false" placeholder="https://vinyl-sheet.….workers.dev">
+    </label>
+    <p class="hint" data-i18n="sheetHint">只填試算表網址就能讀取（試算表要設成「知道連結的任何人」可檢視）；要寫回試算表，再填 Worker 網址（Cloudflare Worker 轉給 Apps Script），作法見 README。</p>
     <p class="hint" id="appVersion"></p>
     <div class="dlg-actions">
       <button type="button" id="btnClearKey" data-i18n="clearKey">清除金鑰</button>

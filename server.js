@@ -41,6 +41,56 @@ function csvPath(name) {
 }
 const FALLBACK_MODELS = ["gemini-2.5-flash", "gemini-flash-lite-latest"];
 
+// ---------- Google 試算表（每個分頁是一份歌單）----------
+// config.json：sheetId（試算表 ID）、scriptUrl（Cloudflare Worker 網址，或直接用 Apps Script 網頁應用程式網址；兩者收的資料一樣）
+// Apps Script 密碼不顯示、不存設定：以每個字元的 8 位元二補數（256 − 字元碼）存在這裡，用時再轉回；要和 apps-script.gs 的 KEY 一樣
+const SCRIPT_KEY_TC = [207, 140, 206, 156, 205, 150, 204, 158, 203, 152, 202, 155];
+const scriptKey = () => String.fromCharCode(...SCRIPT_KEY_TC.map((n) => (256 - n) & 255));
+// 有 Apps Script 就全部經由它讀寫（試算表不公開也行）；沒有就用公開連結唯讀
+const sheetId = () => readConfig().sheetId || "";
+const scriptUrl = () => readConfig().scriptUrl || "";
+const sheetIdFrom = (v) => String(v || "").match(/\/d\/([\w-]{20,})/)?.[1] || (/^[\w-]{20,}$/.test(String(v).trim()) ? String(v).trim() : "");
+const toCsv = (rows) => rows.map((r) => r.map((v) => { v = String(v ?? ""); return /[",\r\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v; }).join(",")).join("\r\n");
+
+async function callScript(params) {
+  const url = scriptUrl();
+  if (!url) throw new Error("尚未設定 Worker／Apps Script 網址");
+  // Apps Script 的 POST 會先轉址，fetch 依規定改用 GET 取回執行結果
+  const r = await fetch(url, {
+    method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" },
+    body: JSON.stringify({ ...params, key: scriptKey() }),
+    signal: AbortSignal.timeout(60000),
+  });
+  const text = await r.text();
+  let d;
+  try { d = JSON.parse(text); } catch { throw new Error("Worker／Apps Script 沒有回傳資料，請確認網址與部署設定"); }
+  if (!d.ok) throw new Error(d.error || "Worker／Apps Script 執行失敗");
+  return d;
+}
+
+async function sheetTabs() {
+  if (scriptUrl()) return (await callScript({ action: "tabs" })).tabs;
+  const id = sheetId();
+  if (!id) throw new Error("尚未設定 Google 試算表");
+  const r = await fetch(`https://docs.google.com/spreadsheets/d/${id}/htmlview`, { signal: AbortSignal.timeout(30000) });
+  const html = await r.text();
+  // 公開檢視頁裡有 {name: "分頁名稱", pageUrl: "...", gid: "101"}
+  const tabs = [...html.matchAll(/\{name: "((?:[^"\\]|\\.)*)", pageUrl: "[^"]*", gid: "(\d+)"/g)].map((m) => ({
+    gid: m[2], name: JSON.parse(`"${m[1].replace(/\\x([0-9a-f]{2})/gi, "\\u00$1")}"`),
+  }));
+  if (!tabs.length) throw new Error("讀不到分頁，試算表可能沒有公開（共用設定要「知道連結的任何人」），或請設定 Apps Script");
+  return tabs;
+}
+
+async function sheetCsv(gid) {
+  if (scriptUrl()) return toCsv((await callScript({ action: "read", gid })).rows);
+  const id = sheetId();
+  if (!id) throw new Error("尚未設定 Google 試算表");
+  const r = await fetch(`https://docs.google.com/spreadsheets/d/${id}/export?format=csv&gid=${gid}`, { signal: AbortSignal.timeout(30000) });
+  if (!r.ok || !/csv/i.test(r.headers.get("content-type") || "")) throw new Error("讀不到這個分頁，試算表可能沒有公開，或請設定 Apps Script");
+  return r.text();
+}
+
 // ---------- 語音合成（Gemini TTS）----------
 // 產生過的語音存在 tts-cache/，同一段稿子、同一個聲音不會重複花額度
 const TTS_CACHE = path.join(here, "tts-cache");
@@ -269,8 +319,46 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
+  // Google 試算表：設定、列出分頁、讀分頁（回傳 CSV）、寫回分頁
+  if (url.pathname === "/api/sheet-config" && req.method === "POST") {
+    const { sheet, script } = await readBody(req).catch(() => ({}));
+    const cfg = readConfig();
+    if (sheet !== undefined) { const id = sheetIdFrom(sheet); if (id) cfg.sheetId = id; else delete cfg.sheetId; }
+    if (script !== undefined) {
+      const u = String(script).trim();
+      if (u && !/^https:\/\/[^\s/]+\/?\S*$/.test(u)) return sendJson(res, 400, { error: "網址要以 https:// 開頭（Cloudflare Worker 或 Apps Script 的網址）" });
+      if (u) cfg.scriptUrl = u; else delete cfg.scriptUrl;
+    }
+    delete cfg.scriptKey;   // 舊版存的密碼，現在改用程式裡的
+    fs.writeFileSync(CONFIG, JSON.stringify(cfg, null, 2));
+    return sendJson(res, 200, { sheetId: cfg.sheetId || "", scriptUrl: cfg.scriptUrl || "" });
+  }
+  if (url.pathname.startsWith("/api/sheet/")) {
+    try {
+      if (url.pathname === "/api/sheet/tabs") return sendJson(res, 200, { tabs: await sheetTabs() });
+      const gid = url.searchParams.get("gid") || "";
+      if (!/^\d+$/.test(gid)) throw new Error("分頁編號不正確");
+      if (url.pathname === "/api/sheet/read") {
+        const csv = await sheetCsv(gid);
+        res.writeHead(200, { "Content-Type": "text/csv; charset=utf-8", "Cache-Control": "no-store" });
+        return res.end(csv);
+      }
+      if (url.pathname === "/api/sheet/write" && req.method === "POST") {
+        const { header, rows } = await readBody(req);
+        if (!Array.isArray(header) || !Array.isArray(rows)) throw new Error("資料格式不正確");
+        return sendJson(res, 200, await callScript({ action: "write", gid, header, rows }));
+      }
+      return sendJson(res, 404, { error: "Not found" });
+    } catch (e) {
+      return sendJson(res, 400, { error: e?.name === "TimeoutError" ? "連線 Google 逾時" : e?.message || String(e) });
+    }
+  }
+
   if (url.pathname === "/api/config") {
-    if (req.method === "GET") return sendJson(res, 200, { hasKey: !!geminiKey(), version: VERSION, csvFolder: csvFolder() });
+    if (req.method === "GET") return sendJson(res, 200, {
+      hasKey: !!geminiKey(), version: VERSION, csvFolder: csvFolder(),
+      sheetId: sheetId(), scriptUrl: scriptUrl(),
+    });
     if (req.method === "POST") {
       const { apiKey } = await readBody(req).catch(() => ({}));
       const cfg = readConfig();

@@ -1,0 +1,5 @@
+# 用 wrangler 部署時的設定（也可以直接在 Cloudflare 網頁後台貼上 worker.js）
+# Apps Script 網址不要寫在這裡，用：npx wrangler secret put SCRIPT_URL
+name = "vinyl-sheet"
+main = "worker.js"
+compatibility_date = "2026-12-01"

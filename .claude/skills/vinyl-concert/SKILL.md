@@ -11,13 +11,14 @@ description: 維護「黑膠音樂會」（D:\Personal_Git\vinyl-concert，本�
 
 | 檔案 | 內容 |
 |------|------|
-| `server.js` | Node 內建 http 伺服器（不用 Express），埠 5178，只聽 127.0.0.1。路由：`/api/intro`（Gemini 產生簡介，結構化輸出）、`/api/tts`（Gemini 語音合成）、`/api/config`（GET 回傳 `hasKey`、`version`、`csvFolder`；POST 存金鑰）、`/api/csv-folder`（POST 改歌單資料夾）、`/api/csv/list`、`/api/csv/file?name=`（GET 讀原始位元組、POST `{text}` 存檔並加 BOM）、其餘為 `public/` 靜態檔 |
+| `server.js` | Node 內建 http 伺服器（不用 Express），埠 5178，只聽 127.0.0.1。路由：`/api/intro`（Gemini 產生簡介，結構化輸出）、`/api/tts`（Gemini 語音合成）、`/api/config`（GET 回傳 `hasKey`、`version`、`csvFolder`；POST 存金鑰）、`/api/csv-folder`（POST 改歌單資料夾）、`/api/csv/list`、`/api/csv/file?name=`（GET 讀原始位元組、POST `{text}` 存檔並加 BOM）、`/api/sheet-config`（POST 存試算表設定）、`/api/sheet/tabs`、`/api/sheet/read?gid=`（回傳 CSV）、`/api/sheet/write?gid=`（POST `{header, rows}` 轉給 Apps Script）、其餘為 `public/` 靜態檔 |
 | `public/index.html` | 版面：外框、標題與齒輪選單、正在播放、客廳場景、播放列、今晚曲目、對話框（編輯歌曲、設定）、亮度遮罩 `#dimmer` |
 | `public/i18n.js` | 多語言文字：`T`（介面字串，每個 key 是［繁中, 簡中, 英文］）、`UI_LANGS`、`INTRO_LANGS`（簡介可用：zh-TW、zh-CN、en、ja、ko）、`SONG_LANGS`／`LANG_NAMES`／`LANG_SHORT`（歌曲語言分類：zh 中文〔繁簡粵都算〕、en、ja、ko、nan 台語、other；`LANG_NAMES` 是選單用、附該語言自己的寫法，`LANG_SHORT` 是清單與 CSV 用的短名稱）、`INTRO_TEMPLATES`（沒有簡介稿時自動組成的開場白，每種簡介語言一個）。在 `app.js` 之前載入 |
 | `public/app.js` | 全部前端邏輯，用 `// ---------- 區塊 ----------` 分段：資料、清單、編輯、朗讀、播放器、選項、設定、CSV、齒輪選單、收放 |
 | `public/style.css` | 復古海報風格，外框與今晚曲目為暗色系（夜間不刺眼）；客廳動態效果（唱片轉、真空管亮、喇叭震、茶杯冒煙、燈光、灰塵）用百分比定位在 `room.jpg` 上 |
 | `public/img/room.jpg` | 寫實客廳照（2456×944）。牆上經文畫（以賽亞書 60:19）的暗胡桃木畫框約在 x 1856–2060、y 79–344；左牆天燈照片畫框 x 600–900、y 75–265；左音箱頂上的基督像立式相框約 x 58–166、y 392–551（底邊斜率 27/160，與音箱正面上緣平行；該上緣在 x70→230 由 y570 升到 543）；象棋已改成白棋身紅／黑字；兩杯茶是洛神花茶（深紅色；原本煎餅旁的第三杯已拿掉，桌面用補色＋木紋補回）；茶几上有一個米白金邊瓷盤（靠近兩杯茶；已放大，中心 x 1147、y 848，半徑 93×27，用程式畫的：側邊、外緣、雙金線、內圈往後漸暗），盤上三片稍微分開交疊的淡色、不規則形花生薄煎餅（花生碎只嵌在每片前端 1/3；其中一片缺角，花生碎集中在右端），以及三顆深紅褐色蜜金棗（照使用者提供的實物照片畫的；原本在茶几右前方桌角 x 1458–1510、y 840–872，已移到瓷盤右半邊並放大成兩倍：球半徑約 16，中心約 (1214,836)、(1192,840)、(1205,852)，各自包著透明雪花印花糖果紙（圓角方形外膜＋左右扭結）；煎餅整組移到盤子左半邊，兩者不重疊；原位置用桌面補回）。使用者同意把自己的照片放進公開 repo |
-| `config.json` | 本機設定，**不進 git**：`geminiKey`、`geminiModel`（簡介模型）、`ttsModel`（語音模型）、`csvFolder`（歌單資料夾，沒設就用 `server.js` 的 `DEFAULT_CSV_FOLDER`，即使用者的 Google 雲端硬碟資料夾；注意路徑中 `Obsidian  repository` 是兩個空格） |
+| `apps-script.gs` | 貼到 Google 試算表的 Apps Script（網頁應用程式）：`tabs`、`read`、`write` 三個動作，用 `KEY` 密碼保護。寫入只改表頭（含「歌名」那列）以下、對應欄位的資料格；歌變多時插在資料中間讓統計公式範圍擴大，變少時只清內容；純數字存成數字 |
+| `config.json` | 本機設定，**不進 git**：`geminiKey`、`geminiModel`（簡介模型）、`ttsModel`（語音模型）、`sheetId`／`scriptUrl`（Google 試算表與 Apps Script；密碼不在這裡）、`csvFolder`（歌單資料夾，沒設就用 `server.js` 的 `DEFAULT_CSV_FOLDER`，即使用者的 Google 雲端硬碟資料夾；注意路徑中 `Obsidian  repository` 是兩個空格） |
 | `tts-cache/` | 語音快取，**不進 git**。檔名是「聲音＋風格指示＋稿子」的 SHA-1 |
 | `start.bat` | 使用者平常的啟動方式：裝套件、開瀏覽器、跑 `node server.js` |
 | `歌單範本.csv` | CSV 匯入範本 |
@@ -33,6 +34,17 @@ description: 維護「黑膠音樂會」（D:\Personal_Git\vinyl-concert，本�
 - 歌單檔名固定為 `CSV_NAME`（`黑膠音樂會歌單.csv`），使用者要求不要選檔、不要加日期。載入直接讀它；存檔（選單「存到資料夾」或新增／編輯歌曲儲存後的 `confirm`）都用 `saveToFolder()` 直接覆寫，不再二次確認，成功用 `toast()` 提示。下載匯出也用同一個檔名。`/api/csv/list` 目前前端沒用到。
 - `csvPath()` 只接受資料夾內的 `.csv` 檔名（`path.basename(name) === name`），不要放寬，避免讀寫到資料夾外。
 - `readBody` 先收齊 Buffer 再解碼，避免中文被切在兩個區塊之間；上限 8 MB。
+
+## Google 試算表
+
+- 使用者的試算表以線上版為主（每個分頁一份歌單，名稱如「星期一_民歌」；第 1–7 列是標題與統計公式，第 8 列表頭，多「分類」「序號」「Favorite」欄；「播放」欄只用 On／Off；Favorite 評 L 的歌仍照常播放，另一個 AI 會隔天替換曲目）。同資料夾的 `民歌及演唱者.xlsx` 只是副本，不讀寫它。
+- 喜好度是歌曲欄位 `fav`（"H"／"M"／"L"／""，`parseFav()` 正規化），表頭認「Favorite」「喜好度」等（`HEADER_ALIASES.fav`）。`settings.favFilter` 是門檻：選 M 播 H、M；未評的只在全部時播。篩選統一走 `matchFilter`（語言＋喜好度），`inPool`、`visibleSongs`、計數都用它。兩個篩選選單在搜尋列下面的 `.list-filters`。
+- Apps Script 密碼依使用者要求不顯示、不存設定：`server.js` 的 `SCRIPT_KEY_TC` 存每個字元的 8 位元二補數（256 − 字元碼），`scriptKey()` 轉回；設定視窗只有網址欄。要和試算表裡 Apps Script 的 `KEY` 一致。
+- 沒設定 Gemini API 金鑰時「新增歌曲」會擋下（`btnAdd` 先查 `/api/config` 的 `hasKey`），其他功能不受影響。
+- `cloudflare-worker/worker.js`：Cloudflare Worker，Secret `SCRIPT_URL` 存真正的 Apps Script 網址，只收 POST 的 tabs／read／write，原樣轉給 Apps Script（含 key）並回傳；變數 `READ_ONLY=1` 擋寫入。`config.json` 的 `scriptUrl` 填 Worker 網址（直接填 Apps Script 網址也行，送出的資料一樣）。
+- 伺服器：有 `scriptUrl` 就全部走 Apps Script（POST 會先轉址，fetch 改用 GET 取結果）；沒有就公開唯讀（`htmlview` 頁面解析分頁名稱、`export?format=csv&gid=` 讀資料）。
+- 前端 `parseSongs(rows)` 是 CSV 匯入與試算表共用的解析：找含「歌名」的那列當表頭；未知欄位存 `s.extra`。`buildSheetRows()` 依 `settings.sheetHeader` 排列寫回，序號重編，新歌的「分類」用該分頁最常見的值。
+- `settings.source === "sheet"` 時存檔（`saveOut()`）寫回試算表，否則存資料夾 CSV。`saveSongs()` 會設 `sheetDirty`；有未存回的變更時開網頁不自動重新載入（若試算表已被改過就提醒按 ⟳）。載入時記 `settings.sheetHash`（分頁 CSV 的雜湊），存回前重讀比對，不同就先 confirm，避免蓋掉另一個 AI 換的曲子；存回後重讀更新雜湊。重新載入時同一首歌（videoId＋歌名）沿用原本的 id，隨機播放紀錄不會不見。
 
 ## 播放注意事項
 

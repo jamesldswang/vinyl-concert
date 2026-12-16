@@ -332,6 +332,10 @@ main.collapsed .room-img {
   display: flex; align-items: center; gap: 12px; color: #e6c58a;
 }
 .list-title::before, .list-title::after { content: ""; flex: 1; height: 1.5px; background: #8a6a3a; }
+.sheet-bar { display: flex; gap: 6px; align-items: center; margin-bottom: 8px; }
+.sheet-bar select { flex: 1; min-width: 0; background: #140c06; color: var(--l-text); border: 1px solid #6b4c22; border-radius: 4px; padding: 5px 4px; font-size: 13px; }
+.sheet-bar button { flex: none; background: #140c06; color: var(--l-text); border: 1px solid #6b4c22; border-radius: 4px; padding: 3px 9px; cursor: pointer; }
+.sheet-bar button:hover { border-color: #b98a3e; }
 .list-head { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; }
 .list-head .all { display: flex; align-items: center; gap: 5px; font-size: 13px; color: var(--l-soft); white-space: nowrap; cursor: pointer; padding-left: 4px; }
 .list-head input[type=search] { flex: 1; min-width: 0; background: #140c06; color: var(--l-text); border: 1px solid #6b4c22; border-radius: 4px; padding: 6px 10px; }
@@ -344,7 +348,8 @@ main.collapsed .room-img {
   padding: 5px 10px; font-size: 13px; cursor: pointer;
 }
 .stage-head .ui-lang option { background: #2a170b; color: var(--cream); }
-.list-head .lang-filter { flex: none; max-width: 120px; background: #140c06; color: var(--l-text); border: 1px solid #6b4c22; border-radius: 4px; padding: 5px 4px; font-size: 13px; }
+.list-filters { display: flex; gap: 8px; margin: -2px 0 10px; }
+.list-filters select { flex: 1; min-width: 0; background: #140c06; color: var(--l-text); border: 1px solid #6b4c22; border-radius: 4px; padding: 5px 4px; font-size: 13px; }
 #songList { list-style: none; padding: 0; margin: 0; counter-reset: track; }
 #songList li {
   counter-increment: track; display: grid; grid-template-columns: 26px 20px 1fr auto; gap: 4px; align-items: center;
