@@ -401,17 +401,19 @@ let phase = "idle";               // idle | intro | playing | paused | introPaus
 let introTimer = null, introLeft = 0, introMode = "timer", introEndTimer = null, shuffleNext = null;
 
 window.onYouTubeIframeAPIReady = () => {
-  player = new YT.Player("player", {
+  const p = new YT.Player("player", {
     playerVars: { rel: 0, modestbranding: 1, playsinline: 1 },
     events: {
-      onReady: () => { playerReady = true; if (pendingVideo) { player.loadVideoById(pendingVideo); pendingVideo = null; } },
+      onReady: () => { if (p !== player) return; playerReady = true; if (pendingVideo) { player.loadVideoById(pendingVideo); pendingVideo = null; } },
       onStateChange: (e) => {
+        if (p !== player) return;   // 已經被 rebuildPlayer() 換掉的舊播放器
         if (e.data === YT.PlayerState.PLAYING || e.data === YT.PlayerState.PAUSED || e.data === YT.PlayerState.ENDED) hideLoading();
         if (e.data === YT.PlayerState.PLAYING) setPhase("playing");
         else if (e.data === YT.PlayerState.PAUSED && phase === "playing") setPhase("paused");
         else if (e.data === YT.PlayerState.ENDED && phase !== "idle") onSongEnd();
       },
       onError: (e) => {
+        if (p !== player) return;
         const msg = tr({ 2: "errLink", 5: "errPlayer", 100: "errGone", 101: "errEmbed", 150: "errEmbed", 153: "errFile" }[e.data] || "errPlay");
         hideLoading(true);
         $("phase").textContent = tr("errNext", { m: msg });
@@ -419,7 +421,22 @@ window.onYouTubeIframeAPIReady = () => {
       },
     },
   });
+  player = p;
 };
+
+// YouTube 播放器元件一直沒準備好（程式沒載到，或嵌入框卡住）：整個重建
+function rebuildPlayer() {
+  try { player?.destroy?.(); } catch {}
+  player = null; playerReady = false;
+  const box = document.createElement("div");
+  box.id = "player";
+  $("player") ? $("player").replaceWith(box) : $("videoWrap").append(box);
+  if (window.YT?.Player) return window.onYouTubeIframeAPIReady();
+  window.YT = undefined;   // 載到一半的狀態要清掉，重新載入的 iframe_api 才會真的再抓一次
+  const sc = document.createElement("script");
+  sc.src = "https://www.youtube.com/iframe_api";
+  document.head.append(sc);
+}
 
 function current() { return songs.find((s) => s.id === currentId); }
 
@@ -477,7 +494,7 @@ function playSong(id, { skipIntro = false, back = false } = {}) {
   const s = songs.find((x) => x.id === id);
   if (!s) return;
   stopIntro();
-  if (playerReady) player.stopVideo();
+  if (playerReady) player.stopVideo(); else pendingVideo = null;
   currentId = id;
   if (!played.includes(id)) { played.push(id); savePlayed(); }
   if (back) history.length = history.lastIndexOf(id) + 1;
@@ -575,13 +592,17 @@ function watchAutoplay(vid, retry = 0) {
     $("phase").textContent = tr("autoplayBlocked");
     $("btnPlay").classList.add("nudge");
   }, 6000);
-  // 一直在緩衝（網路慢）：20 秒後自動重新載入；重試幾次還不行，才收起載入條請使用者按 ▶ 再試
+  // 一直在緩衝（網路慢）：20 秒後自動重新載入（播放器元件還沒準備好就整個重建）；重試幾次還不行，才收起載入條請使用者按 ▶ 再試
   clearTimeout(slowVideoTimer);
   slowVideoTimer = setTimeout(() => {
-    if (phase !== "playing" || !playerReady || player.getPlayerState?.() === YT.PlayerState.PLAYING || $("loading").hidden) return;
-    if (retry < VIDEO_RETRIES && videoId(current()?.youtube) === vid) return startVideo(retry + 1);
+    if (phase !== "playing" || $("loading").hidden || (playerReady && player.getPlayerState?.() === YT.PlayerState.PLAYING)) return;
+    if (retry < VIDEO_RETRIES && videoId(current()?.youtube) === vid) {
+      if (!playerReady) rebuildPlayer();
+      return startVideo(retry + 1);
+    }
     hideLoading(true);
-    player.pauseVideo?.();
+    pendingVideo = null;
+    if (playerReady) player.pauseVideo?.();
     setPhase("paused");
     $("phase").textContent = tr("videoSlow");
     $("btnPlay").classList.add("nudge");
@@ -631,6 +652,10 @@ $("btnPlay").onclick = () => {
   } else if (phase === "introPaused") {
     if (introMode === "timer") runIntroTimer(); else resumeNarration();
     setPhase("intro");
+  }
+  else if (!playerReady) {   // 播放器元件還沒準備好：播放中就取消等待，暫停中就重建再試
+    if (phase === "playing") { pendingVideo = null; hideLoading(true); setPhase("paused"); }
+    else { rebuildPlayer(); startVideo(); }
   }
   else if (phase === "playing") player.pauseVideo();
   else if (phase === "paused") { player.unMute?.(); player.playVideo(); }
