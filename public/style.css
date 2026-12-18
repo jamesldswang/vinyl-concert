@@ -333,6 +333,7 @@ main.collapsed .room-img {
 }
 .list-title::before, .list-title::after { content: ""; flex: 1; height: 1.5px; background: #8a6a3a; }
 .sheet-bar { display: flex; gap: 6px; align-items: center; margin-bottom: 8px; }
+.sheet-bar[hidden] { display: none; }
 .sheet-bar select { flex: 1; min-width: 0; background: #140c06; color: var(--l-text); border: 1px solid #6b4c22; border-radius: 4px; padding: 5px 4px; font-size: 13px; }
 .sheet-bar button { flex: none; background: #140c06; color: var(--l-text); border: 1px solid #6b4c22; border-radius: 4px; padding: 3px 9px; cursor: pointer; }
 .sheet-bar button:hover { border-color: #b98a3e; }
