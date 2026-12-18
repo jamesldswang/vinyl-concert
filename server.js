@@ -39,7 +39,7 @@ function csvPath(name) {
   if (!/\.csv$/i.test(name) || path.basename(name) !== name) throw new Error("檔名不正確");
   return path.join(csvFolder(), name);
 }
-const FALLBACK_MODELS = ["gemini-2.5-flash", "gemini-flash-lite-latest"];
+const FALLBACK_MODELS = ["gemini-flash-lite-latest", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"];
 
 // ---------- Google 試算表（每個分頁是一份歌單）----------
 // config.json：sheetId（試算表 ID）、scriptUrl（Cloudflare Worker 網址，或直接用 Apps Script 網頁應用程式網址；兩者收的資料一樣）
@@ -213,14 +213,14 @@ async function generateIntro({ title, singer, youtube, lang }) {
     generationConfig: { responseMimeType: "application/json", responseSchema: INTRO_SCHEMA, temperature: 0.7 },
   });
 
-  // 主模型忙碌（503/500/429）時先重試一次，再依序改用備援模型
-  const attempts = [geminiModel(), ...new Set([geminiModel(), ...FALLBACK_MODELS])];
+  // 主模型忙碌（503/500/429）或 25 秒內沒回應，就依序改用備援的輕量模型（通常幾秒就好）
+  const attempts = [...new Set([geminiModel(), ...FALLBACK_MODELS])];
   let r, d, lastErr = "";
   for (let i = 0; i < attempts.length; i++) {
     try {
       r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${attempts[i]}:generateContent`, {
         method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": key }, body,
-        signal: AbortSignal.timeout(60000),
+        signal: AbortSignal.timeout(i === 0 ? 25000 : 30000),
       });
     } catch (e) {
       if (e?.name === "TimeoutError") { lastErr = `${attempts[i]} 逾時`; r = { ok: false, status: 504 }; continue; }
@@ -231,7 +231,6 @@ async function generateIntro({ title, singer, youtube, lang }) {
     lastErr = d.error?.message || String(r.status);
     if (r.status === 400 || r.status === 401 || r.status === 403) throw new Error(`Gemini 金鑰無效或沒有權限（${lastErr}）`);
     if (![429, 500, 503, 504, 404].includes(r.status)) throw new Error(`Gemini 錯誤：${lastErr}`);
-    if (i === 0) await new Promise((ok) => setTimeout(ok, 1500));
   }
   if (!r.ok) throw new Error(r.status === 429 ? "Gemini 額度用完或請求太頻繁，稍等再試。" : `Gemini 目前忙碌，請稍後再試（${lastErr}）`);
   const cand = d.candidates?.[0];
