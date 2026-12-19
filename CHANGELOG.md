@@ -5,6 +5,8 @@
 
 ## [未發佈]
 
+## [1.10.0] - 2026-12-19
+
 ### 新功能
 - 右邊音箱上新增沙漏：每首歌開始時翻過來漏沙，看得出還剩多久；滑鼠停在上面會顯示剩餘時間
 - 播放列新增「隱藏文字」：收起所有文字，只留整個客廳場景，上方補上牆面與木樑天花板；動一下滑鼠會出現播放按鈕，按 👁 或 Esc 恢復
@@ -151,7 +153,8 @@
 ### 新功能
 - 第一版：歌單、播放前簡介、循環、CSV 匯入匯出、AI 產生簡介
 
-[未發佈]: https://github.com/jamesldswang/vinyl-concert/compare/v1.9.1...HEAD
+[未發佈]: https://github.com/jamesldswang/vinyl-concert/compare/v1.10.0...HEAD
+[1.10.0]: https://github.com/jamesldswang/vinyl-concert/compare/v1.9.1...v1.10.0
 [1.9.1]: https://github.com/jamesldswang/vinyl-concert/compare/v1.9.0...v1.9.1
 [1.9.0]: https://github.com/jamesldswang/vinyl-concert/compare/v1.8.3...v1.9.0
 [1.8.3]: https://github.com/jamesldswang/vinyl-concert/compare/v1.8.2...v1.8.3
