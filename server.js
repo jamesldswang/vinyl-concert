@@ -305,8 +305,9 @@ const server = http.createServer(async (req, res) => {
     try {
       const file = csvPath(url.searchParams.get("name"));
       if (req.method === "GET") {
+        const data = fs.readFileSync(file); // 先讀檔再送表頭：讀不到時才能改回錯誤訊息，不會讓伺服器當掉
         res.writeHead(200, { "Content-Type": "application/octet-stream", "Cache-Control": "no-store" });
-        return res.end(fs.readFileSync(file)); // 原始位元組，交給瀏覽器判斷 UTF-8 或 Big5
+        return res.end(data); // 原始位元組，交給瀏覽器判斷 UTF-8 或 Big5
       }
       if (req.method === "POST") {
         const { text } = await readBody(req);
