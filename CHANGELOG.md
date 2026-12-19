@@ -5,6 +5,8 @@
 
 ## [未發佈]
 
+## [1.11.1] - 2026-12-19
+
 ### 變更
 - 「跳過簡介」改成開關：按下會亮起並打勾，之後每首都直接播歌；再按一次恢復，並馬上念目前這首的簡介；和「播放前簡介」勾選框同步
 
@@ -190,7 +192,8 @@
 ### 新功能
 - 第一版：歌單、播放前簡介、循環、CSV 匯入匯出、AI 產生簡介
 
-[未發佈]: https://github.com/jamesldswang/vinyl-concert/compare/v1.11.0...HEAD
+[未發佈]: https://github.com/jamesldswang/vinyl-concert/compare/v1.11.1...HEAD
+[1.11.1]: https://github.com/jamesldswang/vinyl-concert/compare/v1.11.0...v1.11.1
 [1.11.0]: https://github.com/jamesldswang/vinyl-concert/compare/v1.10.2...v1.11.0
 [1.10.2]: https://github.com/jamesldswang/vinyl-concert/compare/v1.10.1...v1.10.2
 [1.10.1]: https://github.com/jamesldswang/vinyl-concert/compare/v1.10.0...v1.10.1
