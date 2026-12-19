@@ -22,6 +22,7 @@ description: 維護「黑膠音樂會」（D:\Personal_Git\vinyl-concert，本�
 | `tts-cache/` | 語音快取，**不進 git**。檔名是「聲音＋風格指示＋稿子」的 SHA-1 |
 | `start.bat` | 使用者平常的啟動方式：裝套件、開瀏覽器、跑 `node server.js` |
 | `歌單範本.csv` | CSV 匯入範本 |
+| `CHANGELOG.md` | 各版本的變更紀錄 |
 
 ## 資料與設定
 
@@ -87,10 +88,16 @@ description: 維護「黑膠音樂會」（D:\Personal_Git\vinyl-concert，本�
 2. 檢查語法：`node --check server.js && node --check public/app.js`
 3. 確認伺服器：`curl http://localhost:5178/api/config` 應回傳 `hasKey` 與 `version`。
 4. 改到客廳圖片時，先備份原圖到 scratchpad，改完裁切該區域放大檢查。
-5. 更新 `README.md` 的功能說明與「版本紀錄」。
+5. 功能有變就更新 `README.md` 的功能說明；每項使用者看得到的變更都寫進 `CHANGELOG.md` 的「未發佈」段，分「新功能」「變更」「修正」。版本紀錄只寫在 CHANGELOG，README 只放連結。
+6. 測試播放、存檔用無頭 Chrome，並攔下 `/api/sheet/write`，不要寫進使用者真正的試算表。
 
 ## 版號與發佈
 
 - 版號在 `package.json` 的 `version`，伺服器啟動時讀取，顯示在播放列右側和設定視窗。使用者沒說要升版就不要動。
-- 發佈流程：更新 README 版本紀錄 → commit → `git tag -a vX.Y.Z` → `git push origin main --follow-tags` → `gh release create vX.Y.Z --title "vX.Y.Z 標題" --notes ...`。Release 說明分「新功能」「修正」兩段。
+- 發佈流程：
+  1. `package.json` 與 `package-lock.json`（兩處）改版號；`CHANGELOG.md` 的「未發佈」內容移到 `## [X.Y.Z] - 日期`，留下空的「未發佈」段，檔尾的比較連結也要補。
+  2. commit → `git tag -a vX.Y.Z -m "vX.Y.Z"` → `git push origin main --follow-tags`。
+  3. `gh release create vX.Y.Z --verify-tag --title "vX.Y.Z 標題" --notes-file 檔案`，內容取自 CHANGELOG 該版。
+  4. 請使用者重開 `start.bat`：版號在伺服器啟動時讀取，只重新整理網頁仍會顯示舊版號。
+- `gh` 不是每台電腦都有，先用 `gh auth status` 確認。剛裝好時 PATH 可能還沒更新，改用 `C:\Program Files\GitHub CLI\gh.exe`。沒裝或沒登入時，給使用者預填的 `https://github.com/jamesldswang/vinyl-concert/releases/new?tag=…&title=…&body=…` 連結自己按發佈；不要取出 git 存的憑證來用。
 - 推送與發佈前先問使用者，除非使用者已經明確要求發佈。
