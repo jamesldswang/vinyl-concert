@@ -60,8 +60,10 @@ description: 維護「黑膠音樂會」（D:\Personal_Git\vinyl-concert，本�
 
 ## 動態效果與載入條
 
+- 沙漏 `#hourglass`（右邊音箱頂面中央，約 x 882–942、y 292–412）：`app.js` 的 `hourglass` 物件每 250 ms 讀 `getCurrentTime()/getDuration()` 畫沙；`playSong()` 設 `fresh`，真的開始播（PLAYING 且不在預先載入）才 `flip()`，暫停後繼續不會再翻。
+- 隱藏文字（`settings.scene`、勾選框 `#optScene`）：`body.scene-only` 用 CSS 收起文字並放大客廳，播放列只留圖示按鈕（上一首、播放、下一首、👁），要調設定就按 👁 回一般畫面（使用者決定不放完整播放列）；`scene-awake` 時（滑鼠、鍵盤動作後 3 秒，滑鼠停在按鈕上就不收）或 ▶ 有 `nudge` 時才顯示。照片上方接 `img/room-top.jpg`（2456×620，程式畫的牆面＋線板＋木樑天花板，只在這個模式用），燈球暗幕與吊線也往上延伸。新增會顯示文字的元件時，要一併加進這裡的隱藏清單。
 - 舞廳燈球（`settings.disco`、勾選框 `#optDisco`）：鏡面球用 canvas 畫（`discoBall`，約 30 fps，只在勾選時跑），彩色光點是 `#discoSpin` 裡 JS 產生的 `<i>`，用 CSS 旋轉；大小以 `--W`（客廳圖寬）計算。
-- 唱片旋轉：`.vinyl`（溝紋反光，clip-path 讓開唱臂）＋`.disc`（標籤）。真空管 `.tube.t1–t4`，`::after` 是外圍暖光。這些只在 `.stage.playing` 時動（唱片在簡介時慢轉）；系統關閉動畫（prefers-reduced-motion）時全部停止。
+- 唱片旋轉：`.vinyl`（溝紋反光，clip-path 讓開唱臂）＋`.disc`（標籤）。唱片蓋倒影 `.lid-ref`：共用 `.vinyl-shine`／`.disc-label` 和同一個 `spin` 動畫，所以同步；`matrix` 把它壓成倒影橢圓並上下翻轉，看起來反方向轉。真空管 `.tube.t1–t4`，`::after` 是外圍暖光。這些只在 `.stage.playing` 時動（唱片在簡介時慢轉）；系統關閉動畫（prefers-reduced-motion）時全部停止。
 - 喇叭震動 `.woofer`（左）與 `.woofer.w2`（右，用 clip-path 裁掉被沙發擋住的部分）；冒煙 `.steam.s1–s3`（s3 是茶壺嘴；s4 隨前面那杯一起拿掉）。
 - 載入條 `showLoading(預估秒數, 說明)`／`hideLoading()`：語音與影片都沒有真正進度，百分比往 99% 慢慢爬並顯示已等秒數。語音 90 秒逾時改用瀏覽器語音（背景繼續產生），影片 20 秒沒開始就收起並請使用者按 ▶。
 

@@ -23,7 +23,7 @@ const parseFav = (v) => { v = String(v || "").trim().toUpperCase().charAt(0); re
 
 // ---------- 資料 ----------
 let songs = load("vinyl.songs", []);
-let settings = Object.assign({ seconds: 60, rate: 1, voice: "", engine: "gemini", ttsVoice: "Kore", loop: "none", intro: true, speak: true, video: false, disco: false, bright: 100, uiLang: "zh-TW", introLang: "ui", langFilter: "", favFilter: "",
+let settings = Object.assign({ seconds: 60, rate: 1, voice: "", engine: "gemini", ttsVoice: "Kore", loop: "none", intro: true, speak: true, video: false, disco: false, scene: false, bright: 100, uiLang: "zh-TW", introLang: "ui", langFilter: "", favFilter: "",
   // 歌單來源：source "sheet" 表示清單是從 Google 試算表載入（所有分頁一起載入，每首歌的 s.tab 是所屬分頁的 gid）
   // sheetTab 是目前看哪個類別："all" 或分頁 gid；sheets 是載入過的分頁 [{gid, name, header, hash, sig}]
   source: "", sheetTab: "all", sheets: [] },
@@ -548,6 +548,7 @@ function playSong(id, { skipIntro = false, back = false } = {}) {
   preload = null;
   if (playerReady) player.stopVideo(); else pendingVideo = null;
   currentId = id;
+  hourglass.fresh = true;
   if (!played.includes(id)) { played.push(id); savePlayed(); }
   if (back) history.length = history.lastIndexOf(id) + 1;
   else if (history[history.length - 1] !== id) { history.push(id); if (history.length > 200) history.shift(); }
@@ -675,6 +676,79 @@ setInterval(() => {
   outOfSync = off ? outOfSync + 1 : 0;
   if (outOfSync >= 2) { outOfSync = 0; hideLoading(); setPhase("playing"); }
 }, 1000);
+
+// ---------- 沙漏（右邊音箱上） ----------
+// 每首歌開始播時翻過來，上面的沙依「播放時間 ÷ 全長」漏到下面；暫停就停住，拖動影片也會跟上
+const hourglass = {
+  fresh: false,     // 新的一首歌，還沒翻
+  fallen: 1,        // 已漏下的比例：0 全在上面、1 全在下面
+  flipAt: 0,        // 開始翻轉的時間，0 表示沒在翻
+  NECK: 120, HALF: 88, FILL: .7,   // 瓶頸位置、半瓶高度、沙佔半瓶容積的比例
+  // 離瓶頸 d 處的玻璃半徑
+  radius(d) { const t = Math.min(1, d / this.HALF), u = Math.min(1, t / .62); return 2.2 + 32 * u * u * (3 - 2 * u) - 5 * Math.max(0, t - .75) * 4 * Math.max(0, t - .75); },
+  // 從瓶頸（或瓶底）起算，裝到沙的 v 倍時的高度
+  height(v, fromEnd) {
+    if (!this.table) {
+      const acc = (f) => { const a = [0]; for (let i = 0; i < this.HALF; i++) a.push(a[i] + this.radius(f(i + .5)) ** 2); return a; };
+      this.table = [acc((d) => d), acc((d) => this.HALF - d)];
+    }
+    const a = this.table[fromEnd ? 1 : 0], want = v * this.FILL * a[this.HALF];
+    const i = a.findIndex((x) => x >= want);
+    return i <= 0 ? 0 : i - 1 + (want - a[i - 1]) / (a[i] - a[i - 1]);
+  },
+  // 兩個高度之間、貼著玻璃內側的沙；bend 是上緣彎曲（正值中間凹、負值中間隆起）
+  sand(y1, y2, bend) {
+    if (y2 - y1 < .3) return "";
+    const r = (y) => Math.max(1, this.radius(Math.abs(y - this.NECK)) - 1.5), L = [], R = [];
+    for (let i = 0; i <= 16; i++) { const y = y1 + (y2 - y1) * i / 16; L.push(`${(60 - r(y)).toFixed(1)} ${y.toFixed(1)}`); R.unshift(`${(60 + r(y)).toFixed(1)} ${y.toFixed(1)}`); }
+    return `M${L.join("L")}L${R.join("L")}Q60 ${(y1 + bend * 2).toFixed(1)} ${L[0]}Z`;
+  },
+  // settle：剛翻過來時沙還在瓶頂，0 → 1 落到瓶頸
+  draw({ fallen = this.fallen, angle = 0, settle = 1, running = false } = {}) {
+    const { NECK, HALF } = this, end = NECK + HALF, left = 1 - fallen;
+    const near = this.height(left, false), far = this.height(left, true);
+    const top = NECK - HALF + (HALF - near) * settle, bottom = NECK - HALF + far + (HALF - far) * settle;
+    const pile = this.height(fallen, true), surface = end - pile;
+    $("hgTop").setAttribute("d", this.sand(top, bottom, settle * Math.min(5, near / 3)));
+    $("hgBottom").setAttribute("d", this.sand(surface, end, -Math.min(5, pile / 3)));
+    $("hgStream").setAttribute("d", running && left > .002 ? `M60 ${NECK - 3}V${(surface - Math.min(5, pile / 3)).toFixed(1)}` : "");
+    $("hourglass").classList.toggle("running", running);
+    $("hgBody").setAttribute("transform", angle ? `translate(0 ${(-26 * Math.sin(angle * Math.PI / 180)).toFixed(1)}) rotate(${angle.toFixed(1)} 60 120)` : "");
+  },
+  flip() {
+    this.fresh = false;
+    this.fallen = 1;
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    this.flipAt = performance.now();
+    const step = () => {
+      const t = performance.now() - this.flipAt;
+      if (t < 1100) { const k = t / 1100; this.draw({ fallen: 1, angle: 180 * k * k * (3 - 2 * k) }); }
+      else if (t < 1600) this.draw({ fallen: 0, settle: ((t - 1100) / 500) ** 2 });
+      else { this.flipAt = 0; return this.tick(); }
+      requestAnimationFrame(step);
+    };
+    step();
+  },
+  tick() {
+    if (this.flipAt) return;
+    const on = playerReady && !preload && (phase === "playing" || phase === "paused");
+    const running = on && phase === "playing" && player.getPlayerState?.() === YT.PlayerState.PLAYING;
+    if (running && this.fresh) { this.flip(); if (this.flipAt) return; }
+    const total = on && !this.fresh ? player.getDuration?.() || 0 : 0, now = total ? player.getCurrentTime?.() || 0 : 0;
+    if (total) this.fallen = Math.min(1, now / total);
+    else if (!on || this.fresh) this.fallen = this.fallen > .99 ? 1 : this.fallen + (1 - this.fallen) * .4;   // 換歌、簡介時：剩下的沙很快漏完，等著翻
+    else this.fallen = 0;   // 沒有長度（直播）：沙不動
+    const s = Math.max(0, Math.round(total - now));
+    $("hgTitle").textContent = total ? tr("hgLeft", { t: `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}` }) : "";
+    this.draw({ running: running && total > 0 });
+  },
+};
+{
+  const y = Array.from({ length: 45 }, (_, i) => hourglass.NECK - hourglass.HALF + i * 4), r = y.map((v) => hourglass.radius(Math.abs(v - hourglass.NECK)));
+  $("hgBulb").setAttribute("d", "M" + y.map((v, i) => `${(60 - r[i]).toFixed(1)} ${v}`).concat(y.map((v, i) => `${(60 + r[i]).toFixed(1)} ${v}`).reverse()).join("L") + "Z");
+}
+hourglass.draw();
+setInterval(() => hourglass.tick(), 250);
 
 function nextId(step = 1) {
   const pool = songs.filter(inPool);
@@ -816,6 +890,29 @@ new ResizeObserver(() => discoBall.draw()).observe($("discoCanvas"));
 const applyDisco = () => { $("disco").hidden = !settings.disco; settings.disco ? discoBall.start() : discoBall.stop(); };
 bindCheck("optDisco", "disco", applyDisco);
 applyDisco();
+
+// 隱藏文字：只留客廳場景（樣式在 body.scene-only）。滑鼠一動就浮出圖示按鈕，3 秒沒動作（且滑鼠不在按鈕上）再收起
+let sceneTimer = null;
+function wakeScene() {
+  if (!settings.scene) return;
+  document.body.classList.add("scene-awake");
+  clearTimeout(sceneTimer);
+  sceneTimer = setTimeout(() => document.querySelector(".controls").matches(":hover") ? wakeScene() : document.body.classList.remove("scene-awake"), 3000);
+}
+function applyScene() {
+  document.body.classList.toggle("scene-only", settings.scene);
+  wakeScene();
+}
+function exitScene() {
+  settings.scene = $("optScene").checked = false;
+  saveSettings();
+  applyScene();
+}
+bindCheck("optScene", "scene", applyScene);
+$("btnShowText").onclick = exitScene;
+for (const type of ["pointermove", "pointerdown", "keydown"]) document.addEventListener(type, wakeScene);
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && settings.scene) exitScene(); });
+applyScene();
 
 // 亮度：用半透明黑色遮罩調暗整個畫面（含影片），晚上比較不刺眼
 function applyBright() {
