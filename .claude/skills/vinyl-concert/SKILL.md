@@ -80,7 +80,7 @@ description: 維護「黑膠音樂會」（D:\Personal_Git\vinyl-concert，本�
 - 音量是 `settings.volume`（null＝沒調過，照播放器自己的），靜音用音量 0；播放器的 `mute()` 留給預先載入。
 - 類別清單 `#catMenu`（「類別選單」）：原生 select 不能只用聲音打開（`showPicker()` 要使用者動作），所以另做 popover；編號只在清單開著時有效。類別的其他說法放 `i18n.js` 的 `CAT_SAY`。
 - 影片放大：`setVideoBig()` 只切換 `body.video-big`（CSS 填滿網頁），不要搬動或重建 iframe，影片會重新載入；`applyVideoBig()` 由 `setPhase()` 呼叫，只有 playing／paused 才放大。
-- 同義字：使用者改過的說法存在 localStorage `vinyl.synonyms`（只存改過的功能），`buildAliases()` 套用；`c.def0` 是預設。
+- 同義字：使用者改過的說法存在 localStorage `vinyl.synonyms`（只存改過的功能），`buildAliases()` 套用；`c.def0` 是預設。類別也在同義字視窗裡（`catCmds()`，id 是 `tab:`＋gid）。
 - 關機、關閉程式：`askPower()` 先問，`strict` 期間只說「確定」不算，要說「確定關機」「確定關閉」。伺服器 `/api/shutdown`（60 秒）、`/api/shutdown-cancel`、`/api/quit`；測試一定要加環境變數 `POWER_DRY=1`。
 - 全螢幕由伺服器 `/api/f11` 按真的 F11（檢查 Host／Origin／`X-Vinyl`），失敗才改成等使用者點一下。
 - 測試：主控台 `voiceRun("燈球開")` 執行、`voiceParse("…")` 只看解析、`voiceLog()` 看最近聽到什麼；自動測試用假的 `SpeechRecognition`。

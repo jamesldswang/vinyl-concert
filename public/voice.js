@@ -360,19 +360,24 @@ const words = (list, make) => list.map(([w, v]) => [norm(w), make(v)]);
 const ONOFF_WORDS = new Set(ONOFF.map(([w]) => norm(w)));   // 「取消」兩邊都有：「取消隨機」是關，只說「取消」才是按取消（見 parse）
 let ALIASES = [];
 // 使用者在同義字視窗改過的說法：{ id: { zh, en } }，只存改過的，之後新版加的說法才會自動有
+let mySyn = {};   // 使用者改過的說法：指令 id（類別是 "tab:" + 分頁 gid）→ { zh, en }
 function buildAliases() {
-  const mine = load("vinyl.synonyms", {});
+  const mine = mySyn = load("vinyl.synonyms", {});
   for (const c of COMMANDS) { c.zh = mine[c.id]?.zh ?? c.def0.zh; c.en = mine[c.id]?.en ?? c.def0.en; }
   ALIASES = [
     ...COMMANDS.flatMap((c) => words([...c.zh, ...c.en].filter((w) => norm(w) && !ONOFF_WORDS.has(norm(w))).map((w) => [w, c]), (c) => ({ c }))),
     ...words(ONOFF, (act) => ({ act })),
   ].sort((a, b) => b[0].length - a[0].length);
 }
-const nameOf = (c) => { const en = settings.uiLang === "en"; return shown((en ? c.en[0] : c.zh[0]) || (en ? c.def0.en[0] : c.def0.zh[0])); };
+const nameOf = (c) => { if (c.tab) return catName(c.tab); const en = settings.uiLang === "en"; return shown((en ? c.en[0] : c.zh[0]) || (en ? c.def0.en[0] : c.def0.zh[0])); };
 // 試算表的分頁名稱就是類別，會增加、改名，所以每次解析時才讀
 // 有英文名稱的（CAT_EN）中英文都認
-const catCmds = () => (settings.source === "sheet" ? settings.sheets : []).map((x) => C("tab:" + x.gid, "vgSong", [x.name, ...(CAT_SAY[x.name.trim()] ?? [])], [CAT_EN[x.name.trim()] ?? x.name], () => choose("sheetTab", x.gid), { filter: true }));
-const tabAliases = () => catCmds().flatMap((c) => [...new Set([...c.zh, ...c.en].map(norm))].map((n) => [n, { c }])).filter(([n]) => n);
+const catCmds = () => (settings.source === "sheet" ? settings.sheets : []).map((x) => {
+  const id = "tab:" + x.gid, name = x.name.trim(), def0 = { zh: [name, ...(CAT_SAY[name] ?? [])], en: [CAT_EN[name] ?? name] };
+  return C(id, "vgSong", mySyn[id]?.zh ?? def0.zh, mySyn[id]?.en ?? def0.en, () => choose("sheetTab", x.gid), { filter: true, tab: name, def0 });
+});
+// 分頁本來的名稱一定認得，就算同義字裡刪掉了、或分頁後來改名
+const tabAliases = () => catCmds().flatMap((c) => [...new Set([c.tab, ...c.zh, ...c.en].map(norm))].filter((n) => !ONOFF_WORDS.has(n)).map((n) => [n, { c }])).filter(([n]) => n);
 
 const latin = (c) => !!c && /[a-z0-9]/.test(c);
 // 英文要整個單字才算（play 不能比到 display）
@@ -496,7 +501,7 @@ function handle(alternatives) {
     let res;
     try { res = x.run ? x.run() : x.c.run(x.act, x.song); } catch (e) { console.error(e); res = false; }
     if (res?.quiet) continue;
-    const name = x.c ? (x.c.def0 ? nameOf(x.c) : catName(x.c.zh[0])) : "";
+    const name = x.c ? (x.c.def0 ? nameOf(x.c) : shown(x.c.zh[0])) : "";
     if (!res) { bad++; out.push(`${x.text || name}（${tr("vUnavailable")}）`); continue; }
     if (res.err) { bad++; out.push(res.err); continue; }
     out.push([name + (typeof res.on === "boolean" ? tr(res.on ? "vOn" : "vOff") : ""), res.text || x.text].filter(Boolean).join(" "));
@@ -546,7 +551,7 @@ function openSynonyms() {
   if ($("dlgVoice").open) $("dlgVoice").close();
   $("synSearch").value = "";
   $("synMissed").textContent = missed.length ? tr("synMissed", { t: missed.join("、") }) : "";
-  synRows = COMMANDS.map((c) => {
+  synRows = [...catCmds(), ...COMMANDS].map((c) => {   // 類別排最前面，比對時也是類別優先
     const el = Object.assign(document.createElement("div"), { className: "syn-row" });
     const area = (key) => { const t = document.createElement("textarea"); t.value = c[key].join("、"); t.setAttribute("aria-label", `${nameOf(c)} ${key}`); t.oninput = checkSynonyms; return t; };
     const r = { c, el, zh: area("zh"), en: area("en"), warn: document.createElement("small") };
@@ -583,7 +588,9 @@ $("synSearch").onkeydown = (e) => { if (e.key === "Enter") e.preventDefault(); }
 $("synReset").onclick = async () => { if (await ask(tr("synResetAsk"))) { synRows.forEach(fillSyn); checkSynonyms(); } };
 onClosed($("dlgSyn"), () => {
   if ($("dlgSyn").returnValue !== "save") return;
-  const mine = {};
+  // 這次沒列出來的類別（試算表還沒載入）保留原本改過的說法
+  const listed = new Set(synRows.map((r) => r.c.id));
+  const mine = Object.fromEntries(Object.entries(mySyn).filter(([id]) => id.startsWith("tab:") && !listed.has(id)));
   for (const r of synRows) {
     const zh = splitWords(r.zh.value), en = splitWords(r.en.value);
     if (!sameWords(zh, r.c.def0.zh) || !sameWords(en, r.c.def0.en)) mine[r.c.id] = { zh, en };
