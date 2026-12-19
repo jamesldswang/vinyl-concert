@@ -5,6 +5,8 @@
 
 ## [未發佈]
 
+## [1.12.0] - 2026-12-20
+
 ### 新功能
 - 音控可以縮放影片：說「影片放大」讓影片填滿整個網頁，說「影片縮小」、按 Esc 或上方的「✕ 縮小」恢復；念簡介時先維持客廳畫面，開始播歌才放大
 - 音控說「滾輪最上」「滾輪最下」，今晚曲目直接捲到最上面或最下面；開著對話框時捲對話框
@@ -210,7 +212,8 @@
 ### 新功能
 - 第一版：歌單、播放前簡介、循環、CSV 匯入匯出、AI 產生簡介
 
-[未發佈]: https://github.com/jamesldswang/vinyl-concert/compare/v1.11.2...HEAD
+[未發佈]: https://github.com/jamesldswang/vinyl-concert/compare/v1.12.0...HEAD
+[1.12.0]: https://github.com/jamesldswang/vinyl-concert/compare/v1.11.2...v1.12.0
 [1.11.2]: https://github.com/jamesldswang/vinyl-concert/compare/v1.11.1...v1.11.2
 [1.11.1]: https://github.com/jamesldswang/vinyl-concert/compare/v1.11.0...v1.11.1
 [1.11.0]: https://github.com/jamesldswang/vinyl-concert/compare/v1.10.2...v1.11.0
