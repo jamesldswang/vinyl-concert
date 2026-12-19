@@ -5,6 +5,8 @@
 
 ## [未發佈]
 
+## [1.10.2] - 2026-12-19
+
 ### 變更
 - 簡介念完到音樂開始的停頓從 1.5 秒縮短為 0.3 秒
 - 簡介時已經預先載入好的歌，開始播放時不再跳出載入條
@@ -162,7 +164,8 @@
 ### 新功能
 - 第一版：歌單、播放前簡介、循環、CSV 匯入匯出、AI 產生簡介
 
-[未發佈]: https://github.com/jamesldswang/vinyl-concert/compare/v1.10.1...HEAD
+[未發佈]: https://github.com/jamesldswang/vinyl-concert/compare/v1.10.2...HEAD
+[1.10.2]: https://github.com/jamesldswang/vinyl-concert/compare/v1.10.1...v1.10.2
 [1.10.1]: https://github.com/jamesldswang/vinyl-concert/compare/v1.10.0...v1.10.1
 [1.10.0]: https://github.com/jamesldswang/vinyl-concert/compare/v1.9.1...v1.10.0
 [1.9.1]: https://github.com/jamesldswang/vinyl-concert/compare/v1.9.0...v1.9.1
