@@ -92,6 +92,7 @@ function tr(key, vars = {}) {
   for (const [k, v] of Object.entries(vars)) str = str.replaceAll(`{${k}}`, v);
   return str;
 }
+const catName = (name) => (settings.uiLang === "en" ? CAT_EN[name?.trim()] ?? name : settings.uiLang === "zh-CN" ? foldHan(name) : name);
 const langName = (code) => LANG_NAMES[code]?.[UI_INDEX[settings.uiLang] ?? 0] || "";
 const langShort = (code) => LANG_SHORT[code]?.[UI_INDEX[settings.uiLang] ?? 0] || "";
 const introLangName = (code) => (INTRO_LANGS.find(([c]) => c === code) || [, code])[1];
@@ -198,7 +199,7 @@ function renderList() {
     pick.addEventListener("click", (e) => e.stopPropagation());
     pick.addEventListener("change", () => { s.enabled = pick.checked; saveSongs(); });
     li.querySelector(".t").textContent = s.title;
-    li.querySelector(".s").textContent = [settings.source === "sheet" && settings.sheetTab === "all" && sheetName(s.tab), s.singer, s.year, langShort(s.lang), s.fav && tr("favTag", { v: s.fav })].filter(Boolean).join(" · ") || "—";
+    li.querySelector(".s").textContent = [settings.source === "sheet" && settings.sheetTab === "all" && catName(sheetName(s.tab)), s.singer, s.year, langShort(s.lang), s.fav && tr("favTag", { v: s.fav })].filter(Boolean).join(" · ") || "—";
     li.addEventListener("click", (e) => {
       const op = e.target.dataset?.op;
       if (!op) return playSong(s.id);
@@ -237,7 +238,7 @@ function openEditor(song) {
   const inSheet = settings.source === "sheet" && settings.sheets.length > 0, tabSel = form.elements.tab;
   $("tabField").hidden = !inSheet;
   tabSel.disabled = !!song;
-  fillSelect(tabSel, settings.sheets.map((x) => [x.gid, x.name]), song ? song.tab : settings.sheetTab === "all" ? settings.sheets[0]?.gid : settings.sheetTab);
+  fillSelect(tabSel, settings.sheets.map((x) => [x.gid, catName(x.name)]), song ? song.tab : settings.sheetTab === "all" ? settings.sheets[0]?.gid : settings.sheetTab);
   setHint("");
   $("dlgSong").showModal();
 }
@@ -1189,7 +1190,7 @@ const sheetName = (gid) => settings.sheets.find((x) => x.gid === gid)?.name || "
 // 本機改過、還沒存回的分頁：拿現在要寫回的內容和載入時的比
 const rowsSig = (x) => hashText(JSON.stringify(buildSheetRows(x).rows));
 const dirtySheets = () => (settings.source === "sheet" ? settings.sheets.filter((x) => rowsSig(x) !== x.sig) : []);
-const tabNames = (list) => list.map((x) => x.name).join("、");
+const tabNames = (list) => list.map((x) => catName(x.name)).join(settings.uiLang === "en" ? ", " : "、");
 const saveTarget = () => (settings.source === "sheet" ? tabNames(dirtySheets()) || "Google Sheets" : CSV_NAME);
 const saveOut = () => (settings.source === "sheet" ? saveToSheet() : saveToFolder());
 
@@ -1206,7 +1207,7 @@ function fillSheetSelect() {
   const sel = $("sheetTab");
   if (!sel) return;
   const on = settings.source === "sheet", items = on ? [] : [["", tr("sheetPick")]];
-  items.push(["all", tr("sheetAll")], ...settings.sheets.map((x) => [x.gid, x.name]));
+  items.push(["all", tr("sheetAll")], ...settings.sheets.map((x) => [x.gid, catName(x.name)]));
   fillSelect(sel, items, on ? settings.sheetTab : "");
 }
 
@@ -1256,7 +1257,7 @@ function applySheets(tabs, got, keepDirty) {
   tabs.forEach((tab, i) => {
     const { text, error } = got[i], prev = wasSheet && settings.sheets.find((x) => x.gid === tab.gid);
     const keep = () => { sheets.push({ ...prev, name: tab.name }); list.push(...songs.filter((s) => s.tab === tab.gid)); };
-    if (error) { failed.push(`${tab.name}（${error}）`); if (prev) keep(); return; }   // 這次讀不到：先用上次的
+    if (error) { failed.push(`${catName(tab.name)}（${error}）`); if (prev) keep(); return; }   // 這次讀不到：先用上次的
     if (dirty.has(tab.gid)) { (hashText(text) === prev.hash ? kept : changed).push(tab); return keep(); }
     const res = parseSongs(parseCsv(text));
     if (res.error) { skipped.push(tab); return; }   // 沒有歌單表頭的分頁（例如說明頁）
@@ -1321,10 +1322,10 @@ async function saveToSheet() {
   for (const x of todo) {
     // 存回是整個分頁覆寫：試算表在載入後被改過（例如換了曲子），先問，免得把別人的修改蓋掉
     const now = await readSheetText(x.gid).catch(() => null);
-    if (now !== null && x.hash && hashText(now) !== x.hash && !(await ask(tr("sheetChangedAsk", { t: x.name })))) continue;
+    if (now !== null && x.hash && hashText(now) !== x.hash && !(await ask(tr("sheetChangedAsk", { t: catName(x.name) })))) continue;
     const data = buildSheetRows(x);
     const d = await postJson("/api/sheet/write?gid=" + x.gid, data).catch(() => ({ error: tr("noServerAlert") }));
-    if (d.error) { await tell(tr("sheetSaveFail", { e: `${x.name}：${d.error}` })); continue; }
+    if (d.error) { await tell(tr("sheetSaveFail", { e: `${catName(x.name)}：${d.error}` })); continue; }
     x.sig = hashText(JSON.stringify(data.rows));
     x.hash = "";
     saveSettings();   // 先記下已存回，這時關掉網頁也不會誤認成還沒存

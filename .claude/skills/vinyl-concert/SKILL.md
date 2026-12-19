@@ -84,6 +84,7 @@ description: 維護「黑膠音樂會」（D:\Personal_Git\vinyl-concert，本�
 ## 多語言
 
 - 介面文字一律用 `tr("key", {參數})` 取，新增字串要在 `i18n.js` 的 `T` 補齊三種語言；HTML 用 `data-i18n`（文字）、`data-i18n-html`、`data-i18n-title`、`data-i18n-ph`（placeholder）、`data-i18n-label`（簡介框標題，CSS 用 `attr(data-label)`）。`applyI18n()` 重套全部文字並重建下拉選單。
+- 類別（分頁名稱）顯示一律走 `catName()`：英文介面查 `i18n.js` 的 `CAT_EN`，簡中用 `foldHan()`，沒列的照原名；`settings.sheets[].name` 保持試算表原名。使用者新增分頁時記得補 `CAT_EN`。
 - 設定：`settings.uiLang`（介面）、`settings.introLang`（"ui" 跟介面、"song" 跟歌曲分類、或指定代碼；英文介面一律英文，不看這個設定）、`settings.langFilter`（今晚曲目篩選，"" 全部、"none" 未分類）。
 - 介面語言有兩個選單：畫面左上角 `#uiLangQuick` 和設定裡的 `#setUiLang`，都走 `setUiLang()`，由 `applyI18n()` 同步。
 - 英文專用欄位 `backgroundEn`／`introEn`（試算表 N、O 欄「背景（英文）」「簡介稿（英文）」）：`introScript()` 在 lang 為 en 時優先用，`showInfo()` 在英文介面顯示英文背景。

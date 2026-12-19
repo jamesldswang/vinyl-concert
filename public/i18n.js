@@ -16,6 +16,11 @@ const LANG_NAMES = {
   nan: ["台語（Tâi-gí）", "台语（Tâi-gí）", "Taiwanese (Tâi-gí)"],
   other: ["其他", "其他", "Other"],
 };
+// 類別（試算表分頁名稱）的英文；只用在畫面和音控，不會改試算表。沒列在這裡的分頁照原名顯示
+const CAT_EN = {
+  "民歌": "Folk Songs", "流行老歌": "Pop Oldies", "2000後流行歌": "Pop Since 2000", "英文老歌": "English Oldies",
+  "YouTube熱門": "YouTube Hits", "古典音樂": "Classical", "LDS教會音樂": "LDS Church Music", "口琴": "Harmonica",
+};
 // 清單、正在播放、CSV 用的短名稱（去掉括號裡的說明）
 const LANG_SHORT = { zh: ["中文", "中文", "Chinese"], en: ["英文", "英文", "English"], ja: ["日文", "日文", "Japanese"], ko: ["韓文", "韩文", "Korean"], nan: ["台語", "台语", "Taiwanese"], other: ["其他", "其他", "Other"] };
 

@@ -332,7 +332,11 @@ function buildAliases() {
 }
 const nameOf = (c) => { const en = settings.uiLang === "en"; return shown((en ? c.en[0] : c.zh[0]) || (en ? c.def0.en[0] : c.def0.zh[0])); };
 // 試算表的分頁名稱就是類別，會增加、改名，所以每次解析時才讀
-const tabAliases = () => (settings.source === "sheet" ? settings.sheets : []).map((x) => [norm(x.name), { c: C("tab:" + x.gid, "vgSong", [x.name], [x.name], () => choose("sheetTab", x.gid), { filter: true }) }]).filter(([n]) => n);
+// 有英文名稱的（CAT_EN）中英文都認
+const tabAliases = () => (settings.source === "sheet" ? settings.sheets : []).flatMap((x) => {
+  const en = CAT_EN[x.name.trim()] ?? x.name, c = C("tab:" + x.gid, "vgSong", [x.name], [en], () => choose("sheetTab", x.gid), { filter: true });
+  return [...new Set([norm(x.name), norm(en)])].map((n) => [n, { c }]);
+}).filter(([n]) => n);
 
 const latin = (c) => !!c && /[a-z0-9]/.test(c);
 // 英文要整個單字才算（play 不能比到 display）
@@ -481,12 +485,12 @@ function say(text, kind = "ok", ms = 3000) {
 function openHelp() {
   const en = settings.uiLang === "en", box = $("voiceList");
   box.innerHTML = "";
-  const tabs = settings.source === "sheet" ? settings.sheets.map((x) => x.name) : [];
+  const tabs = settings.source === "sheet" ? settings.sheets.map((x) => catName(x.name)) : [];
   for (const g of ["vgPlay", "vgSong", "vgView", "vgFile", "vgSet"]) {
     const dl = document.createElement("dl");
     const row = (a, b) => dl.append(Object.assign(document.createElement("dt"), { textContent: shown(a) }), Object.assign(document.createElement("dd"), { textContent: shown(b) }));
     for (const p of PARAMS) if (p.g === g) row(p.ex[en ? 1 : 0], "");
-    if (g === "vgSong" && tabs.length) row(tabs[0], tabs.slice(1).join("、"));
+    if (g === "vgSong" && tabs.length) row(tabs[0], tabs.slice(1).join(en ? ", " : "、"));
     for (const c of COMMANDS) if (c.g === g) { const w = en ? c.en : c.zh; row(nameOf(c) + (c.sw ? (en ? " on / off" : " 開／關") : ""), w.slice(1, 4).join(en ? ", " : "、")); }
     box.append(Object.assign(document.createElement("h4"), { textContent: tr(g) }), dl);
   }
