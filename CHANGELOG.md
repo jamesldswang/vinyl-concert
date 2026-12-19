@@ -5,6 +5,8 @@
 
 ## [未發佈]
 
+## [1.12.1] - 2026-12-20
+
 ### 變更
 - 舞廳燈球的閃光改得更自然：拿掉固定位置的十字星，改由鏡片轉到對準燈光時亮一下，跟著球轉動
 
@@ -215,7 +217,8 @@
 ### 新功能
 - 第一版：歌單、播放前簡介、循環、CSV 匯入匯出、AI 產生簡介
 
-[未發佈]: https://github.com/jamesldswang/vinyl-concert/compare/v1.12.0...HEAD
+[未發佈]: https://github.com/jamesldswang/vinyl-concert/compare/v1.12.1...HEAD
+[1.12.1]: https://github.com/jamesldswang/vinyl-concert/compare/v1.12.0...v1.12.1
 [1.12.0]: https://github.com/jamesldswang/vinyl-concert/compare/v1.11.2...v1.12.0
 [1.11.2]: https://github.com/jamesldswang/vinyl-concert/compare/v1.11.1...v1.11.2
 [1.11.1]: https://github.com/jamesldswang/vinyl-concert/compare/v1.11.0...v1.11.1
