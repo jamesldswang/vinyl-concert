@@ -5,6 +5,8 @@
 
 ## [未發佈]
 
+## [1.12.2] - 2026-12-20
+
 ### 新功能
 - 「音控同義字」也列出試算表的類別（例如「LDS教會音樂」），排在最前面，可以自己加說法
 
@@ -220,7 +222,8 @@
 ### 新功能
 - 第一版：歌單、播放前簡介、循環、CSV 匯入匯出、AI 產生簡介
 
-[未發佈]: https://github.com/jamesldswang/vinyl-concert/compare/v1.12.1...HEAD
+[未發佈]: https://github.com/jamesldswang/vinyl-concert/compare/v1.12.2...HEAD
+[1.12.2]: https://github.com/jamesldswang/vinyl-concert/compare/v1.12.1...v1.12.2
 [1.12.1]: https://github.com/jamesldswang/vinyl-concert/compare/v1.12.0...v1.12.1
 [1.12.0]: https://github.com/jamesldswang/vinyl-concert/compare/v1.11.2...v1.12.0
 [1.11.2]: https://github.com/jamesldswang/vinyl-concert/compare/v1.11.1...v1.11.2
