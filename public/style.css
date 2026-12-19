@@ -363,13 +363,13 @@ main.collapsed .room-img {
 .scene-only .now-area { position: absolute; padding: 0; }
 .scene-only .video-wrap.show { width: 0; border: 0; outline: 0; box-shadow: none; }  /* 縮成 0 不用 display:none，影片才會繼續播 */
 .scene-only .room { margin-top: 0; -webkit-mask-image: none; mask-image: none; }
-.scene-only .room .room-img { --S: max(100cqw, calc(100cqh * 2456 / 1440)); width: var(--S); left: calc((100cqw - var(--S)) * .45); /* 視窗很窄高時放大補滿 */ -webkit-mask-image: none; mask-image: none; }
-/* 螢幕比照片高時，往上接補畫的牆面與木樑天花板（room-top.jpg 和 room.jpg 同寬，緊貼在正上方）；燈球的暗幕與吊線也一起延伸 */
+.scene-only .room .room-img { --S: max(100cqw, calc(100cqh * 2456 / 1327)); width: var(--S); left: calc((100cqw - var(--S)) * .45); /* 視窗很窄高時放大補滿 */ -webkit-mask-image: none; mask-image: none; }
+/* 螢幕比照片高時，往上接木線板與石膏雕花天花板（room-top.jpg 和 room.jpg 同寬，緊貼在正上方）；燈球的暗幕與吊線也一起延伸 */
 .scene-only .stage { background: #1a120b; }
-.scene-only .room-img::before { content: ""; position: absolute; left: 0; bottom: calc(100% - 1px); width: 100%; aspect-ratio: 2456 / 620; background: url("img/room-top.jpg") center bottom / 100% 100% no-repeat; }
+.scene-only .room-img::before { content: ""; position: absolute; left: 0; bottom: calc(100% - 1px); width: 100%; aspect-ratio: 2456 / 384; background: url("img/room-top.jpg") center bottom / 100% 100% no-repeat; }
 .scene-only .disco-veil { top: -66%; }
-.scene-only .disco-cord { top: -27%; height: calc(27% + var(--by) - var(--W) * .008); background: #1a1410; }
-.scene-only .disco-cord::before { content: ""; position: absolute; left: 50%; top: 0; width: calc(var(--W) * .014); height: calc(var(--W) * .005); transform: translateX(-50%); border-radius: 30% 30% 50% 50%; background: linear-gradient(#5a3a1e, #8a5c32); }
+.scene-only .disco-cord { top: -34.5%; height: calc(34.5% + var(--by) - var(--W) * .008); background: #1a1410; }
+.scene-only .disco-cord::before { content: ""; position: absolute; left: 50%; top: 0; width: calc(var(--W) * .014); height: calc(var(--W) * .005); transform: translateX(-50%); border-radius: 30% 30% 50% 50%; background: linear-gradient(#8a5c32, #d0a060); }
 /* 播放列只留浮在場景上的圖示按鈕（要調設定就按 👁 回到一般畫面）；平常看不到，滑鼠一動才出現。
    瀏覽器擋下自動播放、需要按 ▶ 時一直顯示 */
 .scene-only .stage .controls {
