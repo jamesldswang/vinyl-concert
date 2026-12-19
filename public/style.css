@@ -306,11 +306,6 @@ main.collapsed .room-img {
   position: absolute; left: var(--bx); top: calc(var(--by) - var(--W) * .009); width: calc(var(--W) * .008); aspect-ratio: 1;
   transform: translateX(-50%); border-radius: 50%; border: 2px solid #b9bcc4; box-shadow: 0 0 3px #000a;
 }
-.disco-ball b { position: absolute; z-index: 1; width: 30%; aspect-ratio: 1; background: radial-gradient(#fff 0 6%, transparent 7%), linear-gradient(#0000 47%, #fff 50%, #0000 53%), linear-gradient(90deg, #0000 47%, #fff 50%, #0000 53%); opacity: 0; animation: twinkle 2.4s ease-in-out infinite; }
-.disco-ball b:nth-child(2) { left: 20%; top: 18%; }
-.disco-ball b:nth-child(3) { left: 55%; top: 45%; animation-delay: -.8s; }
-.disco-ball b:nth-child(4) { left: 28%; top: 58%; animation-delay: -1.6s; }
-@keyframes twinkle { 50% { opacity: 1; transform: scale(1.2) rotate(45deg); } }
 /* 光點：放在球心，外層壓扁成橢圓（像投在牆與地板上），內層一直轉 */
 .disco-spots { position: absolute; left: var(--bx); top: calc(var(--by) + var(--W) * .0275); width: 0; height: 0; transform: scaleY(.7); mix-blend-mode: screen; }
 .disco-spin { position: absolute; animation: spin 20s linear infinite; }

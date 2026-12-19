@@ -933,6 +933,8 @@ const discoBall = (() => {
   const rand = (i, j) => { const x = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return x - Math.floor(x); };
   const L = [-0.45, 0.55, 0.7];                      // 光源方向（左上前方）
   const len = Math.hypot(...L); L.forEach((v, i) => (L[i] = v / len));
+  // 閃光：幾盞燈各有一個會反射到眼前的方向，鏡片轉到那個角度才亮一下，轉過去就暗（跟著球轉，不是貼上去的圖案）
+  const GLINTS = [[-0.5, 0.42], [0.12, 0.6], [0.48, 0.2], [-0.18, -0.08], [0.3, -0.42], [-0.6, -0.3]].map(([x, y]) => [x, y, Math.sqrt(1 - x * x - y * y)]);
   let rot = 0, last = 0, raf = 0;
   function draw() {
     const size = Math.round(cv.clientWidth * devicePixelRatio);
@@ -942,6 +944,7 @@ const discoBall = (() => {
     ctx.clearRect(0, 0, size, size);
     ctx.fillStyle = "#1c1d22";                       // 鏡片之間的縫
     ctx.beginPath(); ctx.arc(c, c, R, 0, Math.PI * 2); ctx.fill();
+    const flashes = [];
     for (let i = 0; i < BANDS; i++) {
       const la0 = -Math.PI / 2 + (i / BANDS) * Math.PI, la1 = la0 + Math.PI / BANDS, lam = (la0 + la1) / 2;
       const n = Math.max(6, Math.round(BANDS * 2 * Math.cos(lam)));
@@ -957,7 +960,7 @@ const discoBall = (() => {
         // 亮度：每片鏡子反射到的環境不同（固定的隨機值）＋ 正對光源時閃亮 ＋ 邊緣變暗
         const dot = nx * L[0] + ny * L[1] + nz * L[2];
         const spec = Math.pow(Math.max(0, 2 * dot * nz - L[2]), 24);
-        let v = 70 + rand(i, j) * 150 + spec * 400;
+        let v = 70 + rand(i, j) * 150 + spec * 220;
         v *= 0.45 + 0.55 * Math.pow(nz, 0.6);
         v = Math.min(255, v);
         // 右側邊緣帶一點青藍反光
@@ -965,8 +968,25 @@ const discoBall = (() => {
         const r = v * (1 - tint * 0.5), g = Math.min(255, v * (1 + tint * 0.15)), b = Math.min(255, v * (1 + tint * 0.4));
         ctx.fillStyle = `rgb(${r | 0},${g | 0},${b | 0})`;
         ctx.beginPath(); ctx.moveTo(...pts[0]); for (const p of pts.slice(1)) ctx.lineTo(...p); ctx.closePath(); ctx.fill();
+        // 每片鏡子黏得有點歪（固定的隨機值），所以不會整排同時閃；反光強弱也不一樣
+        const ex = nx + (rand(i + 50, j) - 0.5) * 0.12, ey = ny + (rand(i, j + 50) - 0.5) * 0.12;
+        let f = 0;
+        for (const h of GLINTS) f = Math.max(f, 1 - ((ex - h[0]) ** 2 + (ey - h[1]) ** 2) / 0.0045);
+        f *= 0.35 + 0.65 * rand(i + 90, j + 90);
+        if (f > 0.1) flashes.push([f, pts, c + R * nx, c - R * ny]);
       }
     }
+    // 亮起的鏡片：暖白色，外面一圈柔光
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    for (const [f, pts, x, y] of flashes) {
+      ctx.fillStyle = `rgba(255,246,226,${f})`;
+      ctx.beginPath(); ctx.moveTo(...pts[0]); for (const p of pts.slice(1)) ctx.lineTo(...p); ctx.closePath(); ctx.fill();
+      const r = R * (0.1 + 0.16 * f), halo = ctx.createRadialGradient(x, y, 0, x, y, r);
+      halo.addColorStop(0, `rgba(255,244,220,${0.55 * f})`); halo.addColorStop(0.35, `rgba(255,236,205,${0.18 * f})`); halo.addColorStop(1, "rgba(255,230,190,0)");
+      ctx.fillStyle = halo; ctx.fillRect(x - r, y - r, r * 2, r * 2);
+    }
+    ctx.restore();
     // 整顆球的柔光
     const gl = ctx.createRadialGradient(c * 0.7, c * 0.6, 0, c, c, R);
     gl.addColorStop(0, "#ffffff40"); gl.addColorStop(0.5, "#ffffff00"); gl.addColorStop(1, "#00000055");
