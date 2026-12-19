@@ -5,6 +5,8 @@
 
 ## [未發佈]
 
+## [1.9.1] - 2026-12-19
+
 ### 修正
 - 歌單資料夾裡找不到 CSV 檔時，整個伺服器會當掉；現在會顯示「找不到檔案或資料夾」
 
@@ -142,7 +144,8 @@
 ### 新功能
 - 第一版：歌單、播放前簡介、循環、CSV 匯入匯出、AI 產生簡介
 
-[未發佈]: https://github.com/jamesldswang/vinyl-concert/compare/v1.9.0...HEAD
+[未發佈]: https://github.com/jamesldswang/vinyl-concert/compare/v1.9.1...HEAD
+[1.9.1]: https://github.com/jamesldswang/vinyl-concert/compare/v1.9.0...v1.9.1
 [1.9.0]: https://github.com/jamesldswang/vinyl-concert/compare/v1.8.3...v1.9.0
 [1.8.3]: https://github.com/jamesldswang/vinyl-concert/compare/v1.8.2...v1.8.3
 [1.8.2]: https://github.com/jamesldswang/vinyl-concert/compare/v1.8.1...v1.8.2
