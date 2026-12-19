@@ -461,3 +461,32 @@ dialog textarea { resize: vertical; line-height: 1.7; font-family: var(--serif);
   .now-area { flex-direction: column; }
   .video-wrap.show { width: 100%; }
 }
+
+/* 音控：開著時勾選框旁邊有紅點（空心＝暫時沒在聽）；提示在畫面上方 */
+.controls .voice-ctl { position: relative; }
+.voice-on .voice-ctl::after { content: ""; width: 9px; height: 9px; box-sizing: border-box; border-radius: 50%; border: 1.5px solid #a88b62; }
+.voice-listening .voice-ctl::after { border: 0; background: #ff4d4f; box-shadow: 0 0 6px #ff4d4f; animation: voice-pulse 1.6s ease-in-out infinite; }
+@keyframes voice-pulse { 50% { opacity: .35; } }
+#btnVoiceHelp { padding: 4px 10px; }
+#voiceToast { inset: 16px auto auto 50%; transform: translateX(-50%); margin: 0; max-width: min(720px, calc(100vw - 40px)); padding: 9px 18px; border: 1px solid var(--brass); border-radius: 8px; background: #2a1c10f2; color: var(--cream); font-size: 15px; pointer-events: none; }
+#voiceToast.interim { color: #c9b48f; }
+#voiceToast.err { border-color: var(--label); }
+#askText { margin: 0 0 18px; line-height: 1.7; white-space: pre-line; overflow-wrap: anywhere; }
+#voiceList h4 { margin: 16px 0 4px; font-family: var(--serif); font-size: 16px; }
+#voiceList dl { display: grid; grid-template-columns: minmax(7em, auto) 1fr; gap: 3px 16px; margin: 0; font-size: 14px; line-height: 1.6; }
+#voiceList dt { font-weight: 700; }
+#voiceList dd { margin: 0; color: var(--ink-soft); }
+
+/* 音控同義字 */
+#dlgSyn { width: min(900px, 96vw); }
+.syn-tools { display: flex; gap: 12px; align-items: center; margin-bottom: 8px; color: var(--ink-soft); font-size: 13px; }
+.syn-tools input { width: 260px; max-width: 60vw; }
+#synRows { max-height: 52vh; overflow: auto; border-block: 1px solid #b89f7a; }
+.syn-row { display: grid; grid-template-columns: 9em 1fr 1fr auto; gap: 8px; align-items: start; padding: 8px 4px; border-bottom: 1px dashed #cdb691; }
+.syn-row[hidden] { display: none; }
+.syn-row b { padding-top: 6px; overflow-wrap: anywhere; }
+.syn-row textarea { width: 100%; box-sizing: border-box; min-height: 54px; font: 13px/1.5 var(--sans); padding: 5px 8px; }
+.syn-row button { font-size: 12px; padding: 4px 8px; }
+.syn-row small { grid-column: 2 / -1; color: #b03a1e; }
+.syn-row small:empty { display: none; }
+@media (max-width: 640px) { .syn-row { grid-template-columns: 1fr auto; } .syn-row textarea { grid-column: 1 / -1; } .syn-row small { grid-column: 1 / -1; } }

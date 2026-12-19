@@ -2,8 +2,8 @@
 "use strict";
 
 const $ = (id) => document.getElementById(id);
-const FIELDS = ["title", "youtube", "composer", "lyricist", "singer", "year", "lang", "background", "intro", "fav"];
-const CSV_HEADERS = ["歌名", "YouTube連結", "作曲", "作詞", "演唱者", "年份", "語言", "背景", "簡介稿", "喜好度", "播放"];
+const FIELDS = ["title", "youtube", "composer", "lyricist", "singer", "year", "lang", "background", "intro", "fav", "backgroundEn", "introEn"];
+const CSV_HEADERS = ["歌名", "YouTube連結", "作曲", "作詞", "演唱者", "年份", "語言", "背景", "簡介稿", "喜好度", "背景（英文）", "簡介稿（英文）", "播放"];
 const HEADER_ALIASES = {
   title: ["歌名", "title", "歌曲", "song"],
   youtube: ["youtube連結", "youtube", "連結", "url", "link"],
@@ -15,6 +15,8 @@ const HEADER_ALIASES = {
   background: ["背景", "background"],
   intro: ["簡介稿", "簡介", "intro", "script"],
   fav: ["喜好度", "喜好", "favorite", "fav", "rating"],
+  backgroundEn: ["背景（英文）", "背景(英文)", "英文背景", "background(en)", "background(english)"],
+  introEn: ["簡介稿（英文）", "簡介稿(英文)", "簡介（英文）", "簡介(英文)", "英文簡介稿", "英文簡介", "intro(en)", "intro(english)"],
 };
 // 喜好度：H 高、M 中、L 低，空白是未評
 const FAV_LEVELS = ["H", "M", "L"];
@@ -23,7 +25,7 @@ const parseFav = (v) => { v = String(v || "").trim().toUpperCase().charAt(0); re
 
 // ---------- 資料 ----------
 let songs = load("vinyl.songs", []);
-let settings = Object.assign({ seconds: 60, rate: 1, voice: "", engine: "gemini", ttsVoice: "Kore", loop: "none", intro: true, speak: true, video: false, disco: false, scene: false, bright: 100, uiLang: "zh-TW", introLang: "ui", langFilter: "", favFilter: "",
+let settings = Object.assign({ seconds: 60, rate: 1, voice: "", engine: "gemini", ttsVoice: "Kore", loop: "none", intro: true, speak: true, video: false, disco: false, scene: false, voiceCtl: false, volume: null, bright: 100, uiLang: "zh-TW", introLang: "ui", langFilter: "", favFilter: "",
   // 歌單來源：source "sheet" 表示清單是從 Google 試算表載入（所有分頁一起載入，每首歌的 s.tab 是所屬分頁的 gid）
   // sheetTab 是目前看哪個類別："all" 或分頁 gid；sheets 是載入過的分頁 [{gid, name, header, hash, sig}]
   source: "", sheetTab: "all", sheets: [] },
@@ -47,6 +49,31 @@ function saveSongs() {
   renderList();
 }
 function saveSettings() { localStorage.setItem("vinyl.settings", JSON.stringify(settings)); }
+
+// 網頁內的確認框與訊息框：瀏覽器原生的 confirm／alert 會卡住整個網頁，音控按不到
+// ask() 回傳 Promise<是否按確定>；tell() 只有「確定」。同時有好幾個就排隊
+let askQueue = Promise.resolve();
+// 對話框關上時執行。看 open 屬性，不用 close 事件：一打開馬上關掉時瀏覽器偶爾不送 close，就會沒存到或卡住
+function onClosed(d, fn) {
+  const seen = new MutationObserver(() => { if (!d.open) fn(); });
+  seen.observe(d, { attributes: true, attributeFilter: ["open"] });
+  return () => seen.disconnect();
+}
+function openAsk(msg, withCancel) {
+  const p = askQueue.then(() => new Promise((ok) => {
+    const d = $("dlgAsk");
+    $("askText").textContent = msg;
+    $("askCancel").hidden = !withCancel;
+    $("askOk").hidden = false;
+    d.returnValue = "";
+    d.showModal();
+    const stop = onClosed(d, () => { stop(); ok(d.returnValue === "ok"); });
+  }));
+  askQueue = p;
+  return p;
+}
+const ask = (msg) => openAsk(msg, true);
+const tell = (msg) => openAsk(msg, false);
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
 function videoId(url) {
@@ -86,6 +113,11 @@ function parseLang(v) {
 // 舊版存的繁中／簡中／粵語，一律改成「中文」
 for (const s of songs) if (OLD_ZH.includes(s.lang)) s.lang = "zh";
 if (OLD_ZH.includes(settings.langFilter)) settings.langFilter = "zh";
+// 英文的背景和簡介稿以前當成不認得的欄位放在 extra，搬到正式欄位（不搬的話，存回試算表會變空白）
+for (const s of songs) for (const k of Object.keys(s.extra ?? {})) {
+  const f = ["backgroundEn", "introEn"].find((x) => HEADER_ALIASES[x].includes(k.toLowerCase().replace(/\s/g, "")));
+  if (f) { s[f] ||= s.extra[k].trim(); delete s.extra[k]; }
+}
 localStorage.setItem("vinyl.songs", JSON.stringify(songs));
 
 // 這首歌的簡介用哪個語言：跟介面、跟歌曲的語言分類，或指定一種
@@ -102,12 +134,15 @@ function introLangFor(s) {
 }
 
 // 自己寫的稿子（沒標語言）照用；AI 產生的稿子有標語言，跟這次要的語言不同時，改用欄位自動組成
+// 英文簡介用「簡介稿（英文）」欄；沒填時，中文稿不拿來用英文念，改用英文範本（背景也只用英文的）
+const HAN = /[\u3400-\u9fff]/;
 function introScript(s, lang = introLangFor(s)) {
-  if (s.intro && s.intro.trim() && (!s.introLang || s.introLang === lang)) return s.intro.trim();
-  return INTRO_TEMPLATES[lang](s);
+  const intro = s.intro?.trim(), en = lang === "en";
+  if (en && s.introEn?.trim()) return s.introEn.trim();
+  if (intro && (!s.introLang || s.introLang === lang) && !(en && HAN.test(intro))) return intro;
+  return INTRO_TEMPLATES[lang](en ? { ...s, background: backgroundOf(s, "en") } : s);
 }
-// 稿子實際的語言（給語音用）
-const scriptLang = (s, lang = introLangFor(s)) => (s.intro && s.intro.trim() && s.introLang) ? s.introLang : lang;
+const backgroundOf = (s, lang) => lang !== "en" ? s.background || "" : s.backgroundEn?.trim() || (HAN.test(s.background ?? "") ? "" : s.background || "");
 
 // ---------- 清單 ----------
 let currentId = null;
@@ -126,7 +161,23 @@ const inPool = (s) => isOn(s) && matchFilter(s);
 const firstOn = () => settings.loop === "shuffle" && songs.filter(inPool).length > 1 ? pickShuffle(songs.filter(inPool)) : songs.find(inPool)?.id;
 
 function visibleSongs(q = $("search").value.trim().toLowerCase()) {
-  return songs.filter((s) => matchFilter(s) && (!q || [s.title, s.singer, s.composer, s.lyricist].join(" ").toLowerCase().includes(q)));
+  return songs.filter((s) => matchFilter(s) && (!q || foldHan([s.title, s.singer, s.composer, s.lyricist].join(" ").toLowerCase()).includes(foldHan(q))));
+}
+
+// 清單上每首歌的操作（按鈕和音控共用）
+async function songOp(op, s) {
+  if (op === "edit") return openEditor(s);
+  if (op === "del") {
+    if (!(await ask(tr("confirmDel", { t: s.title })))) return;
+    const k = songs.indexOf(s);   // 等確認的時候清單可能變了，重新找位置
+    if (k >= 0) { songs.splice(k, 1); saveSongs(); }
+    return;
+  }
+  // 只在同一個類別裡換順序
+  const i = songs.indexOf(s), j = i + (op === "up" ? -1 : 1);
+  if (i < 0 || !songs[j] || songs[j].tab !== s.tab) return;
+  [songs[i], songs[j]] = [songs[j], songs[i]];
+  saveSongs();
 }
 
 function renderList() {
@@ -150,12 +201,7 @@ function renderList() {
       const op = e.target.dataset?.op;
       if (!op) return playSong(s.id);
       e.stopPropagation();
-      const i = songs.indexOf(s);
-      if (op === "edit") openEditor(s);
-      if (op === "del" && confirm(tr("confirmDel", { t: s.title }))) { songs.splice(i, 1); saveSongs(); }
-      // 只在同一個類別裡換順序
-      if (op === "up" && i > 0 && songs[i - 1].tab === s.tab) { [songs[i - 1], songs[i]] = [songs[i], songs[i - 1]]; saveSongs(); }
-      if (op === "down" && i < songs.length - 1 && songs[i + 1].tab === s.tab) { [songs[i + 1], songs[i]] = [songs[i], songs[i + 1]]; saveSongs(); }
+      songOp(op, s);
     });
     ol.appendChild(li);
   }
@@ -196,12 +242,12 @@ function openEditor(song) {
 // 沒設定 Gemini API 金鑰就不能新增歌曲（編輯、刪除等其他功能照常）
 $("btnAdd").onclick = async () => {
   const d = await fetch("/api/config").then((r) => r.json()).catch(() => null);
-  if (!d) return alert(tr("noServerAlert"));
-  if (!d.hasKey) return alert(tr("needKeyToAdd"));
+  if (!d) return tell(tr("noServerAlert"));
+  if (!d.hasKey) return tell(tr("needKeyToAdd"));
   openEditor(null);
 };
 
-$("dlgSong").addEventListener("close", () => {
+onClosed($("dlgSong"), async () => {
   if ($("dlgSong").returnValue !== "save") return;
   const data = formData();
   if (editing) Object.assign(editing, data);
@@ -212,10 +258,10 @@ $("dlgSong").addEventListener("close", () => {
   } else songs.push({ id: newId(), ...data });
   saveSongs();
   // 先在背景把這首的簡介語音準備好
-  if (settings.engine === "gemini" && settings.speak) fetchTts(introScript(data), scriptLang(data)).catch(() => {});
+  if (settings.engine === "gemini" && settings.speak) fetchTts(introScript(data), introLangFor(data)).catch(() => {});
   if (editing && editing.id === currentId) showInfo(editing);
   // 順便問要不要存檔（試算表的歌單存回試算表，其他存進歌單資料夾；直接覆寫，不再另外確認）
-  if (confirm(tr(editing ? "savedAskEdit" : "savedAskAdd", { t: data.title, f: saveTarget() }))) saveOut();
+  if (await ask(tr(editing ? "savedAskEdit" : "savedAskAdd", { t: data.title, f: saveTarget() }))) saveOut();
 });
 
 form.addEventListener("submit", (e) => {
@@ -246,11 +292,13 @@ $("btnAI").onclick = async () => {
     });
     const d = await r.json();
     if (!r.ok) throw new Error(d.error || tr("aiFailed"));
-    for (const f of ["composer", "lyricist", "singer", "year", "background"])
-      if (!form.elements[f].value.trim() && d[f]) form.elements[f].value = d[f];
+    for (const f of ["composer", "lyricist", "singer", "year", "background"]) {
+      const el = form.elements[f === "background" && lang === "en" ? "backgroundEn" : f];
+      if (!el.value.trim() && d[f]) el.value = d[f];
+    }
     if (!form.elements.lang.value && SONG_LANGS.includes(d.language)) form.elements.lang.value = d.language;
-    form.elements.intro.value = d.script;
-    formIntroLang = lang;
+    if (lang === "en") form.elements.introEn.value = d.script;
+    else { form.elements.intro.value = d.script; formIntroLang = lang; }
     setHint(tr("aiDone", { n: d.script.length, lang: introLangName(lang) }));
   } catch (err) {
     setHint(err.message, true);
@@ -265,10 +313,10 @@ $("btnPreview").onclick = () => {
   previewing = true;
   $("btnPreview").textContent = tr("stopPreview");
   const end = () => { previewing = false; $("btnPreview").textContent = tr("preview"); };
-  narrate(introScript(s), { lang: scriptLang(s), onStatus: (m) => setHint(m), onProgress: () => setHint(tr("previewing")), onEnd: () => { end(); setHint(""); } });
+  narrate(introScript(s), { lang: introLangFor(s), onStatus: (m) => setHint(m), onProgress: () => setHint(tr("previewing")), onEnd: () => { end(); setHint(""); } });
 };
 let previewing = false;
-$("dlgSong").addEventListener("close", () => { if (previewing) { stopNarration(); previewing = false; $("btnPreview").textContent = tr("preview"); } });
+onClosed($("dlgSong"), () => { if (previewing) { stopNarration(); previewing = false; $("btnPreview").textContent = tr("preview"); } });
 
 // ---------- 朗讀 ----------
 // Gemini 自然語音：由本機伺服器呼叫 Gemini TTS 產生音檔（伺服器端有快取）；失敗時自動改用瀏覽器語音
@@ -295,6 +343,14 @@ function fetchTts(text, lang = "zh-TW") {
   return ttsCache.get(k);
 }
 
+// 音量（音控用）：沒用音控調過就是 null，照 YouTube 播放器自己的音量
+// 靜音用音量 0，不用播放器的 mute：那是預先載入在用的
+let muted = false;
+const volumeNow = () => (muted ? 0 : settings.volume ?? 100);
+function applyVolume() {
+  if (playerReady) player.setVolume(volumeNow());
+  if (narration?.audio) narration.audio.volume = volumeNow() / 100;
+}
 let narration = null; // 目前的朗讀：{ audio } 或 { browser: true }
 
 function narrate(text, { lang = "zh-TW", onEnd, onProgress, onStatus } = {}) {
@@ -315,6 +371,7 @@ function narrate(text, { lang = "zh-TW", onEnd, onProgress, onStatus } = {}) {
   Promise.race([fetchTts(text, lang), new Promise((_, no) => setTimeout(() => no(new Error(tr("ttsTimeout", { n: TTS_WAIT }))), TTS_WAIT * 1000))]).then((url) => {
     if (!alive()) return;
     const a = new Audio(url);
+    a.volume = volumeNow() / 100;
     token.audio = a;
     a.ontimeupdate = () => { if (a.duration) onProgress?.(a.duration - a.currentTime, a.currentTime / a.duration); };
     a.onended = done;
@@ -335,6 +392,7 @@ function browserSpeak(text, token, done, onProgress, lang = "zh-TW") {
     onProgress?.((text.length - spoken) / cps, spoken / text.length);
     if (i >= chunks.length) return done();
     const u = makeUtterance(chunks[i], lang);
+    u.volume = volumeNow() / 100;
     u.onend = u.onerror = () => { spoken += chunks[i].length; i++; next(); };
     speechSynthesis.speak(u);
   };
@@ -425,7 +483,7 @@ window.onYouTubeIframeAPIReady = () => {
   const p = new YT.Player("player", {
     playerVars: { rel: 0, modestbranding: 1, playsinline: 1 },
     events: {
-      onReady: () => { if (p !== player) return; playerReady = true; if (pendingVideo) { player.loadVideoById(pendingVideo); pendingVideo = null; } else if (preload) beginPreload(); },
+      onReady: () => { if (p !== player) return; playerReady = true; if (settings.volume !== null || muted) applyVolume(); if (pendingVideo) { player.loadVideoById(pendingVideo); pendingVideo = null; } else if (preload) beginPreload(); },
       onStateChange: (e) => {
         if (p !== player) return;   // 已經被 rebuildPlayer() 換掉的舊播放器
         if (preload) {   // 簡介中在背後預先載入：一開始播就停回開頭，畫面狀態不動
@@ -498,7 +556,7 @@ function showInfo(s) {
   $("nowSinger").textContent = s.singer || "—";
   $("nowYear").textContent = s.year || "—";
   $("nowLang").textContent = langShort(s.lang) || "—";
-  $("nowBg").textContent = s.background || "";
+  $("nowBg").textContent = (settings.uiLang === "en" && s.backgroundEn) || s.background || "";
   document.title = `♪ ${s.title} — ${tr("appTitle")}`;
 }
 
@@ -576,7 +634,7 @@ function startIntro(s) {
     let note = "";
     setIntroStatus(tr("readingIntro"), 1);
     narrate(text, {
-      lang: scriptLang(s, lang),
+      lang: lang,
       onStatus: (m) => {
         if (m.startsWith("⚠")) { note = m + tr("fullStop") + " "; hideLoading(true); } else showLoading(30, tr("loadVoice"));
         setIntroStatus(m);
@@ -616,7 +674,7 @@ function prefetchNext() {
     shuffleNext = pickShuffle(pool);
   }
   const s = songs.find((x) => x.id === (settings.loop === "shuffle" ? shuffleNext : nextId(1)));
-  if (s && s.id !== currentId) fetchTts(introScript(s), scriptLang(s)).catch(() => {});
+  if (s && s.id !== currentId) fetchTts(introScript(s), introLangFor(s)).catch(() => {});
 }
 
 const VIDEO_RETRIES = 2;   // 影片 20 秒還沒開始播：自動重新載入，最多 2 次
@@ -951,7 +1009,7 @@ $("btnSettings").onclick = () => {
     $("setScriptUrl").value = $("setScriptUrl").dataset.was = d.scriptUrl || "";
   }).catch(() => {});
 };
-$("dlgSettings").addEventListener("close", async () => {
+onClosed($("dlgSettings"), async () => {
   settings.seconds = Math.min(180, Math.max(10, Number($("setSeconds").value) || 60));
   settings.rate = Number($("setRate").value);
   settings.voice = $("setVoice").value;
@@ -964,17 +1022,21 @@ $("dlgSettings").addEventListener("close", async () => {
   const folder = $("setCsvFolder").value.trim();
   if (folder !== ($("setCsvFolder").dataset.was ?? folder)) {
     const d = await postJson("/api/csv-folder", { folder }).catch(() => null);
-    if (d && !d.exists) alert(tr("folderMissing", { f: d.csvFolder }));
+    if (d && !d.exists) tell(tr("folderMissing", { f: d.csvFolder }));
   }
   const sheet = $("setSheetUrl").value.trim(), script = $("setScriptUrl").value.trim();
   if (sheet !== ($("setSheetUrl").dataset.was ?? sheet) || script !== ($("setScriptUrl").dataset.was ?? script)) {
     const d = await postJson("/api/sheet-config", { sheet, script }).catch(() => ({ error: tr("noServerAlert") }));
-    if (d.error) alert(d.error);
+    if (d.error) tell(d.error);
     initSheet();
   }
 });
 // 介面語言一換就套用（不用等按「完成」）
-const setUiLang = (v) => { settings.uiLang = v; saveSettings(); applyI18n(); };
+const setUiLang = (v) => {
+  const s = current(), was = s && introScript(s);
+  settings.uiLang = v; saveSettings(); applyI18n();
+  if (phase === "intro" && introScript(s) !== was) { stopIntro(); startIntro(s); }   // 正在念簡介：換成新語言的稿子重念
+};
 $("setUiLang").onchange = () => { setUiLang($("setUiLang").value); refreshKeyStatus(); };
 $("uiLangQuick").onchange = () => setUiLang($("uiLangQuick").value);
 const postJson = (url, body) => fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then((r) => r.json());
@@ -1013,7 +1075,7 @@ const buildCsv = () => [CSV_HEADERS.join(","), ...songs.map((s) => [...FIELDS.ma
 const CSV_NAME = "黑膠音樂會歌單.csv";
 
 $("btnExport").onclick = () => {
-  if (!songs.length) return alert(tr("listEmpty"));
+  if (!songs.length) return tell(tr("listEmpty"));
   const blob = new Blob(["\uFEFF" + buildCsv()], { type: "text/csv;charset=utf-8" }); // BOM 讓 Excel 正確顯示中文
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
@@ -1064,14 +1126,14 @@ function parseSongs(rows) {
 }
 
 // 解碼（UTF-8，不行就當舊版 Excel 的 Big5）後匯入
-function importCsv(buf) {
+async function importCsv(buf) {
   let text = new TextDecoder("utf-8").decode(buf);
   if (text.includes("\uFFFD")) text = new TextDecoder("big5").decode(buf);
   const res = parseSongs(parseCsv(text));
-  if (res.error) return alert(tr(res.error));
+  if (res.error) return tell(tr(res.error));
   const { list: imported, skipped } = res;
-  if (!imported.length) return alert(tr("csvNothing"));
-  const replace = songs.length && confirm(tr("csvReplace", { n: imported.length }));
+  if (!imported.length) return tell(tr("csvNothing"));
+  const replace = songs.length && await ask(tr("csvReplace", { n: imported.length }));
   songs = replace ? imported : songs.concat(imported);
   // 改用 CSV 的歌單：之後存檔存到資料夾，不再寫回試算表
   Object.assign(settings, { source: "", sheets: [] });
@@ -1079,7 +1141,7 @@ function importCsv(buf) {
   saveSettings();
   fillSheetSelect();
   saveSongs();
-  alert(tr("csvImported", { n: imported.length }) + (skipped ? tr("csvSkipped", { k: skipped }) : "") + tr("fullStop"));
+  tell(tr("csvImported", { n: imported.length }) + (skipped ? tr("csvSkipped", { k: skipped }) : "") + tr("fullStop"));
   return true;
 }
 
@@ -1087,13 +1149,13 @@ function importCsv(buf) {
 // 固定讀寫資料夾裡的「黑膠音樂會歌單.csv」，不用選檔、不改檔名
 $("btnFolderLoad").onclick = async () => {
   let r;
-  try { r = await fetch("/api/csv/file?name=" + encodeURIComponent(CSV_NAME)); } catch { return alert(tr("noServerAlert")); }
-  if (!r.ok) return alert(tr("cantRead", { f: CSV_NAME, e: (await r.json().catch(() => ({}))).error || tr("readFail") }));
+  try { r = await fetch("/api/csv/file?name=" + encodeURIComponent(CSV_NAME)); } catch { return tell(tr("noServerAlert")); }
+  if (!r.ok) return tell(tr("cantRead", { f: CSV_NAME, e: (await r.json().catch(() => ({}))).error || tr("readFail") }));
   importCsv(await r.arrayBuffer());
 };
 
 $("btnFolderSave").onclick = () => {
-  if (!songs.length) return alert(tr("listEmpty"));
+  if (!songs.length) return tell(tr("listEmpty"));
   saveToFolder();
 };
 
@@ -1101,7 +1163,7 @@ $("btnFolderSave").onclick = () => {
 async function saveToFolder() {
   const d = await postJson("/api/csv/file?name=" + encodeURIComponent(CSV_NAME), { text: buildCsv() })
     .catch(() => ({ error: tr("noServerAlert") }));
-  if (d.error) { alert(tr("saveFail", { e: d.error })); return false; }
+  if (d.error) { tell(tr("saveFail", { e: d.error })); return false; }
   toast(tr("savedTo", { f: CSV_NAME }));
   return true;
 }
@@ -1189,7 +1251,7 @@ function applySheets(tabs, got, keepDirty) {
     list.push(...res.list);
     sheets.push({ gid: tab.gid, name: tab.name, header: res.header, hash: hashText(text), fresh: true });
   });
-  if (!sheets.length) { fillSheetSelect(); return alert(tr("sheetReadFail", { t: "Google Sheets", e: failed.join("、") || tr("csvNeedCols") })); }
+  if (!sheets.length) { fillSheetSelect(); return tell(tr("sheetReadFail", { t: "Google Sheets", e: failed.join("、") || tr("csvNeedCols") })); }
   for (const s of list) {
     const id = [old.get(s.tab + "|" + key(s)), old.get(key(s))].find((x) => x && !taken.has(x));
     if (id) s.id = id;
@@ -1239,17 +1301,17 @@ function buildSheetRows(sheet) {
 
 // 只寫回有改過的分頁，其他分頁不動
 async function saveToSheet() {
-  if (!sheetCfg.scriptUrl) { alert(tr("sheetNoScript")); return false; }
-  if (settings.source !== "sheet") { alert(tr("sheetNoTab")); return false; }
+  if (!sheetCfg.scriptUrl) { tell(tr("sheetNoScript")); return false; }
+  if (settings.source !== "sheet") { tell(tr("sheetNoTab")); return false; }
   const todo = dirtySheets(), saved = [];
   if (!todo.length) { toast(tr("sheetNothing")); return true; }
   for (const x of todo) {
     // 存回是整個分頁覆寫：試算表在載入後被改過（例如換了曲子），先問，免得把別人的修改蓋掉
     const now = await readSheetText(x.gid).catch(() => null);
-    if (now !== null && x.hash && hashText(now) !== x.hash && !confirm(tr("sheetChangedAsk", { t: x.name }))) continue;
+    if (now !== null && x.hash && hashText(now) !== x.hash && !(await ask(tr("sheetChangedAsk", { t: x.name })))) continue;
     const data = buildSheetRows(x);
     const d = await postJson("/api/sheet/write?gid=" + x.gid, data).catch(() => ({ error: tr("noServerAlert") }));
-    if (d.error) { alert(tr("sheetSaveFail", { e: `${x.name}：${d.error}` })); continue; }
+    if (d.error) { await tell(tr("sheetSaveFail", { e: `${x.name}：${d.error}` })); continue; }
     x.sig = hashText(JSON.stringify(data.rows));
     x.hash = "";
     saveSettings();   // 先記下已存回，這時關掉網頁也不會誤認成還沒存
@@ -1270,12 +1332,12 @@ $("sheetTab").onchange = () => {
   if (settings.source !== "sheet") return loadSheets();
   renderList();
 };
-$("btnSheetReload").onclick = () => {
-  if (dirtySheets().length && !confirm(tr("sheetDirtyAsk"))) return;
+$("btnSheetReload").onclick = async () => {
+  if (dirtySheets().length && !(await ask(tr("sheetDirtyAsk")))) return;
   loadSheets();
 };
 $("btnSheetSave").onclick = () => {
-  if (!songs.length) return alert(tr("listEmpty"));
+  if (!songs.length) return tell(tr("listEmpty"));
   saveToSheet();
 };
 

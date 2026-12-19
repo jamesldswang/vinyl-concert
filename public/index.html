@@ -33,6 +33,7 @@
           <button id="btnSheetSave" data-i18n="sheetSave" hidden>存回試算表</button>
           <button id="btnFull">全螢幕</button>
           <hr>
+          <button id="btnSynonyms" data-i18n="synonyms">音控同義字</button>
           <button id="btnSettings" data-i18n="settings">設定</button>
         </div>
         <input type="file" id="fileCsv" accept=".csv,text/csv" hidden>
@@ -130,6 +131,8 @@
       <label><input type="checkbox" id="optVideo"> <span data-i18n="optVideo">顯示影片</span></label>
       <label><input type="checkbox" id="optDisco"> <span data-i18n="optDisco">舞廳燈球</span></label>
       <label data-i18n-title="optSceneTitle" title="只留客廳場景，動一下滑鼠會出現按鈕，按 👁 或 Esc 恢復"><input type="checkbox" id="optScene"> <span data-i18n="optScene">隱藏文字</span></label>
+      <label class="voice-ctl" data-i18n-title="optVoiceTitle" title="用麥克風控制"><input type="checkbox" id="optVoice"> <span data-i18n="optVoice">🎤 音控</span></label>
+      <button id="btnVoiceHelp" data-i18n-title="voiceHelp" title="音控指令">?</button>
       <label class="bright" data-i18n-title="brightTitle" title="調暗整個畫面，晚上比較不刺眼"><span data-i18n="bright">☀ 亮度</span>
         <input type="range" id="optBright" min="30" max="100" step="5" value="100"><span id="brightVal">100%</span>
       </label>
@@ -180,6 +183,8 @@
     </div>
     <label><span data-i18n="fBackground">背景</span><textarea name="background" rows="3"></textarea></label>
     <label><span data-i18n="fIntro">簡介朗讀稿（約一分鐘，留空則用上面欄位自動組成）</span><textarea name="intro" rows="6"></textarea></label>
+    <label><span data-i18n="fBackgroundEn">背景（英文）</span><textarea name="backgroundEn" rows="3"></textarea></label>
+    <label><span data-i18n="fIntroEn">簡介朗讀稿（英文）</span><textarea name="introEn" rows="6"></textarea></label>
     <p class="hint" id="aiHint"></p>
     <div class="dlg-actions">
       <button type="button" id="btnAI" data-i18n="aiGen">✨ AI 產生簡介</button>
@@ -232,11 +237,55 @@
   </form>
 </dialog>
 
+<!-- 確認與訊息（app.js 的 ask()／tell()） -->
+<dialog id="dlgAsk">
+  <form method="dialog">
+    <p id="askText"></p>
+    <div class="dlg-actions">
+      <span class="spacer"></span>
+      <button value="cancel" id="askCancel" data-i18n="cancel">取消</button>
+      <button value="ok" id="askOk" class="primary" data-i18n="ok" autofocus>確定</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- 音控指令一覽（voice.js 產生內容） -->
+<dialog id="dlgVoice">
+  <form method="dialog">
+    <h3 data-i18n="voiceHelp">音控指令</h3>
+    <p class="hint" data-i18n="voiceHelpTip"></p>
+    <div id="voiceList"></div>
+    <div class="dlg-actions"><button type="button" id="btnSynonyms2" data-i18n="synonyms">音控同義字</button><span class="spacer"></span><button value="ok" class="primary" data-i18n="done">完成</button></div>
+  </form>
+</dialog>
+
+<!-- 音控同義字（voice.js 產生內容） -->
+<dialog id="dlgSyn">
+  <form method="dialog">
+    <h3 data-i18n="synonyms">音控同義字</h3>
+    <p class="hint" data-i18n="synTip"></p>
+    <p class="hint" id="synMissed"></p>
+    <div class="syn-tools"><input type="search" id="synSearch" data-i18n-ph="synSearch"><span id="synCount"></span></div>
+    <div id="synRows"></div>
+    <div class="dlg-actions">
+      <button type="button" id="synReset" data-i18n="synReset">全部還原預設</button>
+      <span class="spacer"></span>
+      <button value="cancel" formnovalidate data-i18n="cancel">取消</button>
+      <button value="save" class="primary" data-i18n="save">儲存</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- 音控提示：聽到什麼、做了什麼（popover 才能蓋在對話框上面） -->
+<div id="voiceToast" popover="manual" role="status" aria-live="polite"></div>
+
 <!-- 亮度遮罩：只調暗畫面，不擋點擊 -->
 <div id="dimmer" aria-hidden="true"></div>
 
 <script src="https://www.youtube.com/iframe_api"></script>
 <script src="i18n.js"></script>
+<script src="t2s.js"></script>
 <script src="app.js"></script>
+<script src="voice.js"></script>
 </body>
 </html>

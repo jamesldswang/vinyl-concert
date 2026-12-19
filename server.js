@@ -4,6 +4,7 @@ import http from "node:http";
 import fs from "node:fs";
 import crypto from "node:crypto";
 import path from "node:path";
+import { execFile } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -94,17 +95,18 @@ async function sheetCsv(gid) {
 // ---------- 語音合成（Gemini TTS）----------
 // 產生過的語音存在 tts-cache/，同一段稿子、同一個聲音不會重複花額度
 const TTS_CACHE = path.join(here, "tts-cache");
-const ttsModels = () => [...new Set([readConfig().ttsModel || "gemini-3.8-flash-tts", "gemini-2.5-flash-preview-tts"])];
-// 風格指示用英文、並明確標出「TRANSCRIPT」，模型比較不會把指示本身也念出來（中文指示偶爾會被當成稿子念）
-// 依簡介語言換口音；繁中這句不要改，改了舊的語音快取就全部失效
-const ttsStyle = (accent) => `Read the transcript below aloud in ${accent}, as a warm, unhurried radio host, with natural pauses between sentences. Speak ONLY the transcript text; never read these instructions.\n\nTRANSCRIPT:\n`;
-const TTS_STYLES = {
-  "zh-TW": ttsStyle("Taiwanese-accented Mandarin"),
-  "zh-CN": ttsStyle("standard Mainland Mandarin (Putonghua)"),
-  en: ttsStyle("natural, clear English"),
-  ja: ttsStyle("natural standard Japanese"),
-  ko: ttsStyle("natural standard Korean (Seoul accent)"),
+const ttsModels = () => [...new Set([readConfig().ttsModel || "gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts", "gemini-2.5-flash-preview-tts"])];   // 每個模型的免費額度分開算
+// 朗讀風格（依簡介語言換口音）。新版模型（3.8 起）把 text 當逐字稿照念，風格要放在 speech_metadata.style；
+// 舊版（2.5、3.1）才是把指示和稿子串在一起送。以前全部用串的，新模型有時會把英文指示念出來
+const styleOf = (accent) => `${accent}, warm and unhurried like a radio host, with natural pauses between sentences`;
+const ACCENTS = {
+  "zh-TW": "Taiwanese-accented Mandarin", "zh-CN": "standard Mainland Mandarin (Putonghua)", en: "natural, clear English",
+  ja: "natural standard Japanese", ko: "natural standard Korean (Seoul accent)",
 };
+const inlineStyle = (model) => /gemini-(?:2\.|3\.[01]\b)/.test(model);
+// 舊的串接格式：2.x 模型用，也用來找舊版留下的快取
+const ttsStyle = (accent) => `Read the transcript below aloud in ${accent}, as a warm, unhurried radio host, with natural pauses between sentences. Speak ONLY the transcript text; never read these instructions.\n\nTRANSCRIPT:\n`;
+const TTS_STYLES = Object.fromEntries(Object.entries(ACCENTS).map(([k, v]) => [k, ttsStyle(v)]));
 
 // 把原始 PCM（audio/L16）包成瀏覽器能播的 WAV
 function pcmToWav(pcm, rate = 24000, channels = 1) {
@@ -127,11 +129,18 @@ function retrySeconds(d) {
   return 3600;
 }
 
+// 舊版做的快取可能夾著念出來的指示，所以重新產生；額度用完或連不上時才先用舊的
 async function synthesize(text, voice, lang = "zh-TW") {
-  const TTS_STYLE = TTS_STYLES[lang] || TTS_STYLES["zh-TW"];
+  try { return await synthesizeNew(text, voice, lang); } catch (e) {
+    const old = path.join(TTS_CACHE, crypto.createHash("sha1").update(`${voice}\n${TTS_STYLES[lang]}${text}`).digest("hex") + ".wav");
+    if (geminiKey() && fs.existsSync(old)) return fs.readFileSync(old);
+    throw e;
+  }
+}
+async function synthesizeNew(text, voice, lang) {
   const key = geminiKey();
   if (!key) throw new Error("尚未設定 Gemini API 金鑰");
-  const file = path.join(TTS_CACHE, crypto.createHash("sha1").update(`${voice}\n${TTS_STYLE}${text}`).digest("hex") + ".wav");
+  const file = path.join(TTS_CACHE, crypto.createHash("sha1").update(`v2\n${voice}\n${styleOf(ACCENTS[lang])}\n${text}`).digest("hex") + ".wav");
   if (fs.existsSync(file)) return fs.readFileSync(file);
   if (Date.now() < ttsQuotaUntil) throw new QuotaError(Math.ceil((ttsQuotaUntil - Date.now()) / 1000));
 
@@ -143,7 +152,7 @@ async function synthesize(text, voice, lang = "zh-TW") {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-goog-api-key": key },
         body: JSON.stringify({
-          contents: [{ parts: [{ text: TTS_STYLE + text }] }],
+          contents: [{ role: "user", parts: [inlineStyle(model) ? { text: TTS_STYLES[lang] + text } : { text, speech_metadata: { style: styleOf(ACCENTS[lang]) } }] }],
           generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } } },
         }),
         signal: AbortSignal.timeout(120000),
@@ -254,8 +263,55 @@ function readBody(req) {
   });
 }
 
+// 音控「全螢幕」：網頁不能自己進全螢幕（語音不算使用者操作），所以由伺服器按一下真的 F11，送到最前面的視窗
+// （網頁只在自己是焦點視窗時才呼叫）。只按 F11、只接受本機這個網頁：Host／Origin 要是本機，
+// 還要有自訂標頭 X-Vinyl（其他網站送不出來，會卡在 CORS 預檢）
+let f11Busy = false;
+function fromThisPage(req) {
+  const host = req.headers.host ?? "";
+  return /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host) && req.headers.origin === `http://${host}` && req.headers["x-vinyl"] === "1";
+}
+const sendKeys = (keys, done) => execFile("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", `(New-Object -ComObject WScript.Shell).SendKeys('${keys}')`],
+  { windowsHide: true, timeout: 10000 }, done);
+function pressF11(req, res) {
+  if (!fromThisPage(req)) return sendJson(res, 403, { error: "forbidden" });
+  if (process.platform !== "win32") return sendJson(res, 501, { error: "只支援 Windows" });
+  if (f11Busy) return sendJson(res, 429, { error: "busy" });
+  f11Busy = true;
+  sendKeys("{F11}", (err) => {
+    setTimeout(() => { f11Busy = false; }, 800);   // 連按兩次會開了又關
+    sendJson(res, err ? 500 : 200, err ? { error: "按 F11 失敗" } : { ok: true });
+  });
+}
+
+// 音控「關機」「關閉程式」：網頁那邊要先問、再說「確定關機」「確定關閉」才會呼叫。和 F11 一樣只接受本機這個網頁。
+// POWER_DRY=1（測試用）：只回應，不真的關機或結束
+const SHUTDOWN_SEC = 60;
+function power(req, res, action) {
+  if (!fromThisPage(req)) return sendJson(res, 403, { error: "forbidden" });
+  if (process.platform !== "win32" && action !== "quit") return sendJson(res, 501, { error: "只支援 Windows" });
+  if (process.env.POWER_DRY === "1") { console.log(`[POWER_DRY] ${action}`); return sendJson(res, 200, { ok: true, seconds: SHUTDOWN_SEC }); }
+  if (action !== "quit") {
+    // 60 秒後關機，期間 shutdown /a 可以取消；不加 /f，有沒存檔的程式時 Windows 會等使用者處理
+    const args = action === "shutdown" ? ["/s", "/t", String(SHUTDOWN_SEC), "/c", `黑膠音樂會：音控關機，${SHUTDOWN_SEC} 秒後關機（說「取消關機」或執行 shutdown /a 取消）`] : ["/a"];
+    return execFile("shutdown.exe", args, { windowsHide: true, timeout: 10000 }, (err) => {
+      // 1116＝本來就沒有排定的關機，取消時當成成功
+      if (err && !(action === "cancel" && err.code === 1116)) sendJson(res, 500, { error: "關機指令失敗" });
+      else sendJson(res, 200, { ok: true, seconds: SHUTDOWN_SEC });
+    });
+  }
+  // 關閉程式：先回應，按 Ctrl+W 關掉網頁（網頁只在自己是焦點視窗時呼叫），再結束伺服器
+  sendJson(res, 200, { ok: true });
+  const done = () => { server.close(); setTimeout(() => process.exit(0), 300); };
+  if (process.platform !== "win32") setTimeout(done, 500); else setTimeout(() => sendKeys("^w", done), 600);
+}
+
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host}`);
+
+  if (url.pathname === "/api/f11" && req.method === "POST") return pressF11(req, res);
+  const pw = { "/api/shutdown": "shutdown", "/api/shutdown-cancel": "cancel", "/api/quit": "quit" }[url.pathname];
+  if (pw && req.method === "POST") return power(req, res, pw);
 
   if (url.pathname === "/api/intro" && req.method === "POST") {
     try {

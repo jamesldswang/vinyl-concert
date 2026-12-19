@@ -15,11 +15,12 @@ description: 維護「黑膠音樂會」（D:\Personal_Git\vinyl-concert，本�
 | `public/index.html` | 版面：外框、標題與齒輪選單、正在播放、客廳場景、播放列、今晚曲目、對話框（編輯歌曲、設定）、亮度遮罩 `#dimmer` |
 | `public/i18n.js` | 多語言文字：`T`（介面字串，每個 key 是［繁中, 簡中, 英文］）、`UI_LANGS`、`INTRO_LANGS`（簡介可用：zh-TW、zh-CN、en、ja、ko）、`SONG_LANGS`／`LANG_NAMES`／`LANG_SHORT`（歌曲語言分類：zh 中文〔繁簡粵都算〕、en、ja、ko、nan 台語、other；`LANG_NAMES` 是選單用、附該語言自己的寫法，`LANG_SHORT` 是清單與 CSV 用的短名稱）、`INTRO_TEMPLATES`（沒有簡介稿時自動組成的開場白，每種簡介語言一個）。在 `app.js` 之前載入 |
 | `public/app.js` | 全部前端邏輯，用 `// ---------- 區塊 ----------` 分段：資料、清單、編輯、朗讀、播放器、選項、設定、CSV、齒輪選單、收放 |
+| `public/voice.js` | 音控（Web Speech API，做法參考 satellite-tracker）。在 `app.js` 之後載入，直接用它的全域變數與按鈕。見下方「音控」 |
 | `public/style.css` | 復古海報風格，外框與今晚曲目為暗色系（夜間不刺眼）；客廳動態效果（唱片轉、真空管亮、喇叭震、茶杯冒煙、燈光、灰塵）用百分比定位在 `room.jpg` 上 |
 | `public/img/room.jpg` | 寫實客廳照（2456×944）。牆上經文畫（以賽亞書 60:19）的暗胡桃木畫框約在 x 1856–2060、y 79–344；左牆天燈照片畫框 x 600–900、y 75–265；左音箱頂上的基督像立式相框約 x 58–166、y 392–551（底邊斜率 27/160，與音箱正面上緣平行；該上緣在 x70→230 由 y570 升到 543）；象棋已改成白棋身紅／黑字；兩杯茶是洛神花茶（深紅色；原本煎餅旁的第三杯已拿掉，桌面用補色＋木紋補回）；茶几上有一個米白金邊瓷盤（靠近兩杯茶；已放大，中心 x 1147、y 848，半徑 93×27，用程式畫的：側邊、外緣、雙金線、內圈往後漸暗），盤上三片稍微分開交疊的淡色、不規則形花生薄煎餅（花生碎只嵌在每片前端 1/3；其中一片缺角，花生碎集中在右端），以及三顆深紅褐色蜜金棗（照使用者提供的實物照片畫的；原本在茶几右前方桌角 x 1458–1510、y 840–872，已移到瓷盤右半邊並放大成兩倍：球半徑約 16，中心約 (1214,836)、(1192,840)、(1205,852)，各自包著透明雪花印花糖果紙（圓角方形外膜＋左右扭結）；煎餅整組移到盤子左半邊，兩者不重疊；原位置用桌面補回）。使用者同意把自己的照片放進公開 repo |
 | `apps-script.gs` | 貼到 Google 試算表的 Apps Script（網頁應用程式）：`tabs`、`read`、`write` 三個動作，用 `KEY` 密碼保護。寫入只改表頭（含「歌名」那列）以下、對應欄位的資料格；歌變多時插在資料中間讓統計公式範圍擴大，變少時只清內容；純數字存成數字 |
 | `config.json` | 本機設定，**不進 git**：`geminiKey`、`geminiModel`（簡介模型）、`ttsModel`（語音模型）、`sheetId`／`scriptUrl`（Google 試算表與 Apps Script；密碼不在這裡）、`csvFolder`（歌單資料夾，沒設就用 `server.js` 的 `DEFAULT_CSV_FOLDER`，即使用者的 Google 雲端硬碟資料夾；注意路徑中 `Obsidian  repository` 是兩個空格） |
-| `tts-cache/` | 語音快取，**不進 git**。檔名是「聲音＋風格指示＋稿子」的 SHA-1 |
+| `tts-cache/` | 語音快取，**不進 git**。檔名是「v2＋聲音＋風格＋稿子」的 SHA-1 |
 | `start.bat` | 使用者平常的啟動方式：裝套件、開瀏覽器、跑 `node server.js` |
 | `歌單範本.csv` | CSV 匯入範本 |
 | `CHANGELOG.md` | 各版本的變更紀錄 |
@@ -67,11 +68,25 @@ description: 維護「黑膠音樂會」（D:\Personal_Git\vinyl-concert，本�
 - 喇叭震動 `.woofer`（左）與 `.woofer.w2`（右，用 clip-path 裁掉被沙發擋住的部分）；冒煙 `.steam.s1–s3`（s3 是茶壺嘴；s4 隨前面那杯一起拿掉）。
 - 載入條 `showLoading(預估秒數, 說明)`／`hideLoading()`：語音與影片都沒有真正進度，百分比往 99% 慢慢爬並顯示已等秒數。語音 90 秒逾時改用瀏覽器語音（背景繼續產生），影片 20 秒沒開始就收起並請使用者按 ▶。
 
+## 音控
+
+- 新增按鈕或選項時，在 `voice.js` 的 `COMMANDS` 加一列（中英文說法都要；第一個是顯示名稱）；開關類加 `SW`，帶數字或名稱的放 `PARAMS`。指令一覽視窗由這兩張表產生。試算表類別（分頁名稱）是解析時動態加入，不要寫死。
+- 比對前用 `norm()` 轉小寫、去標點、**繁轉簡**（`foldHan()`，表在 `public/t2s.js`，由 OpenCC 產生）；指令、規則照樣用繁體寫，正規式要用 `RX()` 建立才會一起轉。`scan()` 由左到右取最長的說法，英文要整個單字。要拿使用者原本說的字（例如搜尋文字）用 `tail()`。介面上的按鈕名稱由 `LABELS` 自動加成說法。
+- 邊放歌邊聽，過濾在 `accept()`：有聲音時指令要佔整句 70% 以上、和正在念的簡介稿相同就忽略；「黑膠」開頭（`WAKE`）跳過比例限制。
+- 有音樂時辨識常等不到最後結果，所以暫定文字停住 0.8 秒（歌名、數字、沒說開關的 1.5 秒）就執行，然後 `restart()` 重開一段。
+- 確認與訊息一律用 `ask()`（回傳 Promise）／`tell()`，不要用原生 `confirm`／`alert`：會卡住網頁，音控按不到。對話框關閉後要做的事用 `onClosed()`，不要用 `close` 事件（偶爾不會送來）。會刪除或覆寫資料的指令要經過 `askFirst()`（15 秒自動取消）。
+- 音量是 `settings.volume`（null＝沒調過，照播放器自己的），靜音用音量 0；播放器的 `mute()` 留給預先載入。
+- 同義字：使用者改過的說法存在 localStorage `vinyl.synonyms`（只存改過的功能），`buildAliases()` 套用；`c.def0` 是預設。
+- 關機、關閉程式：`askPower()` 先問，`strict` 期間只說「確定」不算，要說「確定關機」「確定關閉」。伺服器 `/api/shutdown`（60 秒）、`/api/shutdown-cancel`、`/api/quit`；測試一定要加環境變數 `POWER_DRY=1`。
+- 全螢幕由伺服器 `/api/f11` 按真的 F11（檢查 Host／Origin／`X-Vinyl`），失敗才改成等使用者點一下。
+- 測試：主控台 `voiceRun("燈球開")` 執行、`voiceParse("…")` 只看解析、`voiceLog()` 看最近聽到什麼；自動測試用假的 `SpeechRecognition`。
+
 ## 多語言
 
 - 介面文字一律用 `tr("key", {參數})` 取，新增字串要在 `i18n.js` 的 `T` 補齊三種語言；HTML 用 `data-i18n`（文字）、`data-i18n-html`、`data-i18n-title`、`data-i18n-ph`（placeholder）、`data-i18n-label`（簡介框標題，CSS 用 `attr(data-label)`）。`applyI18n()` 重套全部文字並重建下拉選單。
 - 設定：`settings.uiLang`（介面）、`settings.introLang`（"ui" 跟介面、"song" 跟歌曲分類、或指定代碼）、`settings.langFilter`（今晚曲目篩選，"" 全部、"none" 未分類）。
 - 介面語言有兩個選單：畫面左上角 `#uiLangQuick` 和設定裡的 `#setUiLang`，都走 `setUiLang()`，由 `applyI18n()` 同步。
+- 英文專用欄位 `backgroundEn`／`introEn`（試算表 N、O 欄「背景（英文）」「簡介稿（英文）」）：`introScript()` 在 lang 為 en 時優先用，`showInfo()` 在英文介面顯示英文背景。
 - 舊版代碼 zh-TW／zh-CN／yue 在載入時（`OLD_ZH`）自動轉成 zh；中文歌的簡介語言跟介面（簡中介面用簡中，其他用繁中）。
 - 歌曲欄位 `lang`（代碼）；`introLang` 記錄 AI 稿子的語言：手寫稿不標、一律照用；有標且跟這次簡介語言不同時，改用 `INTRO_TEMPLATES` 自動組成。CSV「語言」欄存 `LANG_SHORT` 的繁中短名稱（例如「中文」「英文」），匯入用 `parseLang()` 認中英文名稱或代碼。
 - 語言篩選也決定播放範圍：`inPool` = 有勾選且符合篩選；全選只影響目前顯示的歌。
@@ -79,10 +94,10 @@ description: 維護「黑膠音樂會」（D:\Personal_Git\vinyl-concert，本�
 
 ## 語音朗讀注意事項
 
-- Gemini TTS 的風格指示和稿子是串成同一段文字送出的（`TTS_STYLES[lang] + text`）。繁中那句不要改，改了既有快取全部失效。中文指示曾被模型當成稿子念出來，所以 `TTS_STYLE` 用英文，並以 `TRANSCRIPT:` 標出稿子。改動時要維持這個格式。
+- 新版語音模型（3.8 起）把 `text` 當逐字稿照念，風格要放 `parts[].speech_metadata.style`（`styleOf()`）；不要把指示串進稿子，會被念出來（2026-12-19 實際聽快取證實）。只有 2.x、3.0、3.1 模型（`inlineStyle()`）才用舊的串接格式 `TTS_STYLES`。
 - Gemini 語音免費額度（gemini-2.5-flash-tts 每天約 10 次）用完時回 429 quota：伺服器記在 `ttsQuotaUntil`，期間不再呼叫 Gemini（快取照用），`/api/tts` 回 `{quota:true, retrySec}`；前端顯示 `ttsQuota` 短訊息並改用瀏覽器語音。
-- 改了 `TTS_STYLE` 或聲音，快取會自動失效、重新產生（會花額度）。
-- 模型依序嘗試 `config.ttsModel`（預設 `gemini-3.8-flash-tts`）→ `gemini-2.5-flash-preview-tts`。
+- 快取檔名是 `v2`＋聲音＋風格＋稿子的 SHA-1，改風格或聲音就會重新產生（花額度）。舊格式的快取可能夾著英文指示，只在額度用完或連不上時當備用。
+- 模型依序嘗試 `config.ttsModel`（預設 `gemini-3.8-flash-tts`）→ `gemini-3.8-flash-lite-tts` → `gemini-2.5-flash-preview-tts`，每個模型的免費額度分開算。
 
 ## 修改後的流程
 
