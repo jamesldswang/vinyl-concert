@@ -5,6 +5,8 @@
 
 ## [未發佈]
 
+## [1.10.1] - 2026-12-19
+
 ### 變更
 - 「隱藏文字」的天花板換成古典石膏雕花設計
 
@@ -156,7 +158,8 @@
 ### 新功能
 - 第一版：歌單、播放前簡介、循環、CSV 匯入匯出、AI 產生簡介
 
-[未發佈]: https://github.com/jamesldswang/vinyl-concert/compare/v1.10.0...HEAD
+[未發佈]: https://github.com/jamesldswang/vinyl-concert/compare/v1.10.1...HEAD
+[1.10.1]: https://github.com/jamesldswang/vinyl-concert/compare/v1.10.0...v1.10.1
 [1.10.0]: https://github.com/jamesldswang/vinyl-concert/compare/v1.9.1...v1.10.0
 [1.9.1]: https://github.com/jamesldswang/vinyl-concert/compare/v1.9.0...v1.9.1
 [1.9.0]: https://github.com/jamesldswang/vinyl-concert/compare/v1.8.3...v1.9.0
