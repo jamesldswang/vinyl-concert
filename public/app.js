@@ -564,6 +564,11 @@ function showInfo(s) {
 }
 
 const PHASE_KEYS = { idle: "phaseIdle", intro: "phaseIntro", introPaused: "phaseIntroPaused", playing: "phasePlaying", paused: "phasePaused" };
+// 影片放大：填滿整個網頁（樣式在 body.video-big），不搬動播放器，影片才不會重新載入。
+// 只在歌曲播放或暫停時放大，念簡介時照樣看得到客廳和簡介；不存設定，重開網頁就恢復
+let videoBig = false;
+const applyVideoBig = () => document.body.classList.toggle("video-big", videoBig && (phase === "playing" || phase === "paused"));
+function setVideoBig(on) { videoBig = on; applyVideoBig(); }
 function setPhase(p) {
   phase = p;
   $("btnPlay").classList.remove("nudge");
@@ -571,7 +576,9 @@ function setPhase(p) {
   $("btnPlay").textContent = p === "playing" || p === "intro" ? "⏸" : "▶";
   $("stage").classList.toggle("playing", p === "playing");
   $("stage").classList.toggle("in-intro", p === "intro");
+  $("btnSkip").disabled = !(p === "intro" || p === "introPaused");
   if (p === "idle") hideLoading(true);
+  applyVideoBig();
 }
 
 function stopIntro() {
@@ -709,7 +716,7 @@ function showBlocked() {
 function watchAutoplay(vid, retry = 0) {
   clearTimeout(autoplayTimer);
   autoplayTimer = setTimeout(() => {
-    if (phase !== "playing" || !playerReady) return;
+    if (phase !== "playing" || !playerReady || Date.now() - lastPlayerMsg > 5000) return;   // 完全沒訊息是播放器失效，交給下面的檢查重建
     const st = player.getPlayerState?.();
     if (st === YT.PlayerState.PLAYING || st === YT.PlayerState.BUFFERING) return;
     hideLoading(true);
@@ -732,6 +739,27 @@ function watchAutoplay(vid, retry = 0) {
     $("btnPlay").classList.add("nudge");
   }, 20000);
 }
+
+// 播放器中途失效（嵌入框變空白、當掉）：它最後回報的狀態會一直留著，getCurrentTime() 還會自己往前推算，看起來像在播。
+// 正常播放時嵌入框會一直送訊息來；該播放卻 8 秒沒有任何訊息就整個重建再播，同一首最多 2 次，再不行就請使用者按 ▶
+let lastPlayerMsg = 0, lastWatch = 0, deadSong = null, deadCount = 0;
+window.addEventListener("message", (e) => { if (player && e.source && e.source === player.getIframe?.()?.contentWindow) lastPlayerMsg = Date.now(); });
+setInterval(() => {
+  const now = Date.now(), slept = now - lastWatch > 5000;   // 電腦剛睡醒、分頁被瀏覽器放慢：重新計時
+  lastWatch = now;
+  if (phase !== "playing" || !playerReady || preload || slept) { lastPlayerMsg = now; return; }
+  if (now - lastPlayerMsg < 8000) return;
+  lastPlayerMsg = now;
+  if (deadSong !== currentId) { deadSong = currentId; deadCount = 0; }
+  if (++deadCount <= VIDEO_RETRIES) { rebuildPlayer(); return startVideo(deadCount); }
+  deadCount = 0;
+  clearTimeout(autoplayTimer); clearTimeout(slowVideoTimer);
+  hideLoading(true);
+  playerReady = false;   // 按 ▶ 時會重建播放器
+  setPhase("paused");
+  $("phase").textContent = tr("videoSlow");
+  $("btnPlay").classList.add("nudge");
+}, 1000);
 
 // 畫面狀態平常靠 YouTube 的狀態通知切換；漏掉一次，就會音樂在播、畫面卻停在「暫停」，唱片、喇叭、真空管都不動。
 // 每秒核對一次，連續兩次都是「影片在播、畫面沒在播」就改回播放中
@@ -868,27 +896,23 @@ $("btnPlay").onclick = () => {
 };
 $("btnNext").onclick = () => { const id = nextId(1) ?? firstOn(); if (id) playSong(id); };
 $("btnPrev").onclick = () => { const id = nextId(-1); if (id) playSong(id, { back: settings.loop === "shuffle" }); };
-// 跳過簡介是開關，和「播放前簡介」勾選框相反、互相同步：亮著就每首都跳過；正在念簡介時打開，馬上開始播歌；
-// 正在播歌時關掉，馬上念這首的簡介，念完再從頭播（等下一首才念的話，看起來像解說不見了）
-const showSkip = () => { $("btnSkip").classList.toggle("on", !settings.intro); $("btnSkip").setAttribute("aria-pressed", !settings.intro); };
-function setSkip(on) {
-  settings.intro = !on; saveSettings();
-  $("optIntro").checked = !on;
-  showSkip();
-  toast(tr(on ? "skipOn" : "skipOff"));
-  if (on && (phase === "intro" || phase === "introPaused")) { stopIntro(); startVideo(); }
-  else if (!on && current() && (phase === "playing" || phase === "paused")) playSong(currentId);
+// 跳過簡介：只跳過正在念的這一首，下一首照樣先念（使用者要求）；每首都不念是「播放前簡介」勾選框
+$("btnSkip").onclick = () => { stopIntro(); startVideo(); };
+// 念簡介時取消勾選，馬上開始播歌；正在播歌時勾選，馬上念這首的簡介，念完再從頭播（等下一首才念的話，看起來像解說不見了）
+function introChanged() {
+  toast(tr(settings.intro ? "introOn" : "introOff"));
+  if (!settings.intro && (phase === "intro" || phase === "introPaused")) { stopIntro(); startVideo(); }
+  else if (settings.intro && current() && (phase === "playing" || phase === "paused")) playSong(currentId);
 }
-$("btnSkip").onclick = () => setSkip(settings.intro);
 
 // ---------- 選項 ----------
 const bindCheck = (el, key, after) => { $(el).checked = settings[key]; $(el).onchange = () => { settings[key] = $(el).checked; saveSettings(); after?.(); }; };
 $("loopMode").value = settings.loop;
 $("loopMode").onchange = () => { settings.loop = $("loopMode").value; saveSettings(); };
-bindCheck("optIntro", "intro", () => setSkip(!settings.intro));
-showSkip();
+bindCheck("optIntro", "intro", introChanged);
 bindCheck("optSpeak", "speak");
-bindCheck("optVideo", "video", () => $("videoWrap").classList.toggle("show", settings.video));
+bindCheck("optVideo", "video", () => { $("videoWrap").classList.toggle("show", settings.video); if (!settings.video) setVideoBig(false); });
+$("btnVideoSmall").onclick = () => setVideoBig(false);
 $("videoWrap").classList.toggle("show", settings.video);
 
 // 舞廳燈球：光點一次產生，散在不同角度與距離（最遠約整個客廳寬）
@@ -988,7 +1012,7 @@ function exitScene() {
 bindCheck("optScene", "scene", applyScene);
 $("btnShowText").onclick = exitScene;
 for (const type of ["pointermove", "pointerdown", "keydown"]) document.addEventListener(type, wakeScene);
-document.addEventListener("keydown", (e) => { if (e.key === "Escape" && settings.scene) exitScene(); });
+document.addEventListener("keydown", (e) => { if (e.key !== "Escape") return; if (document.body.classList.contains("video-big")) setVideoBig(false); else if (settings.scene) exitScene(); });
 applyScene();
 
 // 亮度：用半透明黑色遮罩調暗整個畫面（含影片），晚上比較不刺眼

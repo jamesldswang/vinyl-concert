@@ -4,7 +4,7 @@ import http from "node:http";
 import fs from "node:fs";
 import crypto from "node:crypto";
 import path from "node:path";
-import { execFile } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -290,10 +290,13 @@ function pressF11(req, res) {
 // 音控「關機」「關閉程式」：網頁那邊要先問、再說「確定關機」「確定關閉」才會呼叫。和 F11 一樣只接受本機這個網頁。
 // POWER_DRY=1（測試用）：只回應，不真的關機或結束
 const SHUTDOWN_SEC = 60;
+// 在黑色視窗顯示訊息。不要直接用 console.log：使用者點到視窗時 Windows 進入「選取」模式，寫字的程式會整個停住，網頁就沒回應；
+// 交給另一個程序寫，停住的是它，伺服器照常運作
+const note = (msg) => spawn(process.execPath, ["-e", "console.log(process.argv[1])", msg], { stdio: ["ignore", "inherit", "inherit"] }).on("error", () => {});
 function power(req, res, action) {
   if (!fromThisPage(req)) return sendJson(res, 403, { error: "forbidden" });
   if (process.platform !== "win32" && action !== "quit") return sendJson(res, 501, { error: "只支援 Windows" });
-  if (process.env.POWER_DRY === "1") { console.log(`[POWER_DRY] ${action}`); return sendJson(res, 200, { ok: true, seconds: SHUTDOWN_SEC }); }
+  if (process.env.POWER_DRY === "1") { note(`[POWER_DRY] ${action}`); return sendJson(res, 200, { ok: true, seconds: SHUTDOWN_SEC }); }
   if (action !== "quit") {
     // 60 秒後關機，期間 shutdown /a 可以取消；不加 /f，有沒存檔的程式時 Windows 會等使用者處理
     const args = action === "shutdown" ? ["/s", "/t", String(SHUTDOWN_SEC), "/c", `黑膠音樂會：音控關機，${SHUTDOWN_SEC} 秒後關機（說「取消關機」或執行 shutdown /a 取消）`] : ["/a"];
@@ -439,5 +442,5 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(PORT, "127.0.0.1", () => {
-  console.log(`黑膠音樂會已啟動：http://localhost:${PORT}`);
+  note(`黑膠音樂會已啟動：http://localhost:${PORT}`);
 });

@@ -28,7 +28,7 @@ description: 維護「黑膠音樂會」（D:\Personal_Git\vinyl-concert，本�
 ## 資料與設定
 
 - 歌單和使用者設定存在瀏覽器 localStorage：`vinyl.songs`、`vinyl.settings`。新增設定項目時，要在 `app.js` 的 `settings` 預設值裡補上，舊資料才不會缺欄位。
-- 播放列的勾選項用 `bindCheck(元素id, 設定key)` 綁定；「跳過簡介」按鈕是 `settings.intro` 的相反，走 `setSkip()`，和 `#optIntro` 同步；亮度用 `settings.bright`（30–100），以 `#dimmer` 黑色遮罩的透明度實作，不用 CSS filter（filter 會影響 fixed 定位與 YouTube iframe）。
+- 播放列的勾選項用 `bindCheck(元素id, 設定key)` 綁定；「跳過簡介」按鈕只跳過這一首、不改 `settings.intro`，沒在念簡介時停用；每首都不念是 `#optIntro`（`introChanged()`）；亮度用 `settings.bright`（30–100），以 `#dimmer` 黑色遮罩的透明度實作，不用 CSS filter（filter 會影響 fixed 定位與 YouTube iframe）。
 
 ## 歌單資料夾
 
@@ -56,6 +56,8 @@ description: 維護「黑膠音樂會」（D:\Personal_Git\vinyl-concert，本�
 - 簡介念完後由程式自動 `loadVideoById`，瀏覽器可能擋下自動播放（影片狀態停在 -1 未開始，畫面卻寫「播放中」）。`watchAutoplay()` 在 6 秒後檢查，沒在播就切成暫停、提示「瀏覽器擋下自動播放，請按 ▶ 開始」並讓 ▶ 閃爍；按 ▶ 會 `unMute()` + `playVideo()`。
 - 預先載入：`startIntro()` 呼叫 `preloadVideo()`，靜音 `loadVideoById`，收到 PLAYING 就暫停並回到 0 秒；`preload` 有值時播放器的狀態通知、錯誤都不影響畫面。`startVideo()` 用 `takePreload()` 恢復聲音，同一支就直接 `playVideo()`；已經 `ready` 的不顯示載入條，1.2 秒還沒開始播才補上（`loadBarTimer`）。剛開聲音 3 秒內自己停下來視為被瀏覽器擋下（`showBlocked()`）。
 - 每秒核對 `phase` 與播放器實際狀態（`outOfSync`）：影片在播、畫面卻是暫停／idle，連續兩次就改回 playing，避免漏掉狀態通知時動畫整首不動。
+- 播放器失效（嵌入框空白）：`getPlayerState()` 會停在舊值、`getCurrentTime()` 會自己往前推算，不能用來判斷；改看嵌入框有沒有繼續送 `message`（`lastPlayerMsg`，正常約 1 秒一次），播放中 8 秒沒有就 `rebuildPlayer()`。測試：`player.getIframe().src = "about:blank"`。
+- 伺服器要在黑色視窗顯示文字一律用 `note()`，不要用 `console.log`：使用者點到視窗進入「選取」模式時，寫字的程式會整個停住。
 - 影片 20 秒還在緩衝：`watchAutoplay` 的 `slowVideoTimer` 呼叫 `startVideo(retry + 1)` 自動重新載入，最多 `VIDEO_RETRIES`（2）次，之後才停下請使用者按 ▶。
 - 測試播放可用 Chrome DevTools Protocol（無頭 Chrome `--remote-debugging-port`），讀 `phase`、`player.getPlayerState()`、`player.getCurrentTime()`；加 `--autoplay-policy=document-user-activation-required` 並用程式呼叫 `playSong()` 可重現被擋的情況。
 
@@ -76,6 +78,8 @@ description: 維護「黑膠音樂會」（D:\Personal_Git\vinyl-concert，本�
 - 有音樂時辨識常等不到最後結果，所以暫定文字停住 0.8 秒（歌名、數字、沒說開關的 1.5 秒）就執行，然後 `restart()` 重開一段。
 - 確認與訊息一律用 `ask()`（回傳 Promise）／`tell()`，不要用原生 `confirm`／`alert`：會卡住網頁，音控按不到。對話框關閉後要做的事用 `onClosed()`，不要用 `close` 事件（偶爾不會送來）。會刪除或覆寫資料的指令要經過 `askFirst()`（15 秒自動取消）。
 - 音量是 `settings.volume`（null＝沒調過，照播放器自己的），靜音用音量 0；播放器的 `mute()` 留給預先載入。
+- 類別清單 `#catMenu`（「類別選單」）：原生 select 不能只用聲音打開（`showPicker()` 要使用者動作），所以另做 popover；編號只在清單開著時有效。類別的其他說法放 `i18n.js` 的 `CAT_SAY`。
+- 影片放大：`setVideoBig()` 只切換 `body.video-big`（CSS 填滿網頁），不要搬動或重建 iframe，影片會重新載入；`applyVideoBig()` 由 `setPhase()` 呼叫，只有 playing／paused 才放大。
 - 同義字：使用者改過的說法存在 localStorage `vinyl.synonyms`（只存改過的功能），`buildAliases()` 套用；`c.def0` 是預設。
 - 關機、關閉程式：`askPower()` 先問，`strict` 期間只說「確定」不算，要說「確定關機」「確定關閉」。伺服器 `/api/shutdown`（60 秒）、`/api/shutdown-cancel`、`/api/quit`；測試一定要加環境變數 `POWER_DRY=1`。
 - 全螢幕由伺服器 `/api/f11` 按真的 F11（檢查 Host／Origin／`X-Vinyl`），失敗才改成等使用者點一下。

@@ -21,6 +21,11 @@ const CAT_EN = {
   "民歌": "Folk Songs", "流行老歌": "Pop Oldies", "2000後流行歌": "Pop Since 2000", "英文老歌": "English Oldies",
   "YouTube熱門": "YouTube Hits", "古典音樂": "Classical", "LDS教會音樂": "LDS Church Music", "口琴": "Harmonica",
 };
+// 類別的其他說法（音控用）：語音辨識可能寫成這些字
+const CAT_SAY = {
+  "2000後流行歌": ["兩千後流行歌", "二千後流行歌", "兩千年後流行歌", "2000年後流行歌", "2000後", "兩千後"],
+  "LDS教會音樂": ["L D S 教會音樂", "教會音樂"],
+};
 // 清單、正在播放、CSV 用的短名稱（去掉括號裡的說明）
 const LANG_SHORT = { zh: ["中文", "中文", "Chinese"], en: ["英文", "英文", "English"], ja: ["日文", "日文", "Japanese"], ko: ["韓文", "韩文", "Korean"], nan: ["台語", "台语", "Taiwanese"], other: ["其他", "其他", "Other"] };
 
@@ -60,9 +65,9 @@ const T = {
   prev: ["上一首", "上一首", "Previous"],
   playPause: ["播放 / 暫停", "播放 / 暂停", "Play / Pause"],
   next: ["下一首", "下一首", "Next"],
-  skipIntroTitle: ["亮著時每首歌都不念簡介，直接播放；再按一次恢復", "亮着时每首歌都不念简介，直接播放；再按一次恢复", "When lit, every song starts without its intro; press again to bring intros back"],
-  skipOn: ["跳過簡介：開，之後直接播歌", "跳过简介：开，之后直接播歌", "Skip intro: on. Songs start right away"],
-  skipOff: ["跳過簡介：關，播歌前會先念簡介", "跳过简介：关，播歌前会先念简介", "Skip intro: off. Each song starts with its intro"],
+  skipIntroTitle: ["只跳過這一首的簡介，下一首照樣會念；要每首都不念，取消勾選「播放前簡介」", "只跳过这一首的简介，下一首照样会念；要每首都不念，取消勾选“播放前简介”", "Skips the intro for this song only. To turn off all intros, uncheck Intro first"],
+  introOff: ["播放前簡介：關，之後直接播歌", "播放前简介：关，之后直接播歌", "Intro first: off. Songs start right away"],
+  introOn: ["播放前簡介：開，播歌前會先念簡介", "播放前简介：开，播歌前会先念简介", "Intro first: on. Each song starts with its intro"],
   skipIntro: ["跳過簡介", "跳过简介", "Skip intro"],
   loop: ["循環", "循环", "Repeat"],
   loopNone: ["不循環", "不循环", "No repeat"],
@@ -71,6 +76,8 @@ const T = {
   loopShuffle: ["隨機播放", "随机播放", "Shuffle"],
   optIntro: ["播放前簡介", "播放前简介", "Intro first"],
   optSpeak: ["語音朗讀", "语音朗读", "Read aloud"],
+  videoSmall: ["✕ 縮小", "✕ 缩小", "✕ Shrink"],
+  videoSmallTitle: ["影片縮回原本大小（Esc）", "视频缩回原本大小（Esc）", "Shrink the video back (Esc)"],
   optVideo: ["顯示影片", "显示视频", "Show video"],
   optDisco: ["舞廳燈球", "舞厅灯球", "Disco ball"],
   hgLeft: ["這首歌還剩 {t}", "这首歌还剩 {t}", "{t} left in this song"],
@@ -118,6 +125,8 @@ const T = {
   vPowerFail: ["沒有成功，伺服器沒有回應或不支援", "没有成功，服务器没有响应或不支持", "Failed: no response from the server, or not supported"],
   vQuitting: ["程式已關閉，要再開請執行 start.bat", "程序已关闭，要再开请运行 start.bat", "The app is closed; run start.bat to open it again"],
   vgPlay: ["播放", "播放", "Playback"],
+  catMenu: ["類別", "类别", "Categories"],
+  catMenuHint: ["說名稱或編號，例如「第三個」；說「取消」關閉", "说名称或编号，例如“第三个”；说“取消”关闭", "Say a name or a number, like \"number 3\". Say \"cancel\" to close"],
   vgSong: ["點歌與歌單", "点歌与歌单", "Songs and playlist"],
   vgView: ["畫面與選項", "画面与选项", "Display and options"],
   vgFile: ["載入與存檔", "载入与保存", "Load and save"],

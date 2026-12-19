@@ -60,7 +60,7 @@
         </div>
         <p class="bg" id="nowBg"></p>
       </div>
-      <div class="video-wrap" id="videoWrap"><div id="player"></div></div>
+      <div class="video-wrap" id="videoWrap"><div id="player"></div><button id="btnVideoSmall" data-i18n="videoSmall" data-i18n-title="videoSmallTitle" title="影片縮回原本大小（Esc）">✕ 縮小</button></div>
     </div>
 
     <!-- 載入中：產生語音或影片緩衝時顯示 -->
@@ -117,7 +117,7 @@
       <button id="btnPrev" data-i18n-title="prev" title="上一首">⏮</button>
       <button id="btnPlay" class="big" data-i18n-title="playPause" title="播放 / 暫停">▶</button>
       <button id="btnNext" data-i18n-title="next" title="下一首">⏭</button>
-      <button id="btnSkip" data-i18n="skipIntro" data-i18n-title="skipIntroTitle" aria-pressed="false">跳過簡介</button>
+      <button id="btnSkip" data-i18n="skipIntro" data-i18n-title="skipIntroTitle" disabled>跳過簡介</button>
       <label><span data-i18n="loop">循環</span>
         <select id="loopMode">
           <option value="none" data-i18n="loopNone">不循環</option>
@@ -276,6 +276,8 @@
   </form>
 </dialog>
 
+<!-- 類別清單：音控說「類別選單」時浮出來，看著唸名稱或編號 -->
+<div id="catMenu" popover="manual" role="dialog" aria-labelledby="catMenuTitle"><h3 id="catMenuTitle" data-i18n="catMenu">類別</h3><div id="catMenuList"></div><p data-i18n="catMenuHint">說名稱或編號，例如「第三個」；說「取消」關閉</p></div>
 <!-- 音控提示：聽到什麼、做了什麼（popover 才能蓋在對話框上面） -->
 <div id="voiceToast" popover="manual" role="status" aria-live="polite"></div>
 

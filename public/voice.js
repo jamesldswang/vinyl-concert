@@ -103,7 +103,7 @@ const openDlg = () => [...document.querySelectorAll("dialog[open]")].pop();
 const dlgOpen = () => document.querySelector("#dlgAsk[open]") || openDlg();
 function dialogButton(ok) {
   const d = dlgOpen();
-  if (!d) return false;
+  if (!d) return !ok && catOpen() && (closeCats(), true);
   if (d.id === "dlgAsk" && ok && strict) return { err: tr("vNeedExact", { t: nameOf(BY_ID[EXACT[strict]]) }) };
   if (ok && d.querySelector(".primary").hidden) return false;
   const b = ok ? d.querySelector(".primary") : d.querySelector('button[value="cancel"]:not([hidden])') || d.querySelector(".primary");
@@ -134,7 +134,9 @@ function scrollList(dir) {
   const d = dlgOpen(), box = d || $("songList");
   const el = [box, ...box.querySelectorAll("*")].find((x) => x.scrollHeight > x.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(x).overflowY))
     || box.closest(".list") || box;
-  el.scrollBy({ top: dir * el.clientHeight * 0.7, behavior: "smooth" });
+  // dir 是 ±1（捲一頁的七成）或 ±Infinity（捲到最上／最下）
+  if (Number.isFinite(dir)) el.scrollBy({ top: dir * el.clientHeight * 0.7, behavior: "smooth" });
+  else el.scrollTo({ top: dir < 0 ? 0 : el.scrollHeight, behavior: "smooth" });
   return true;
 }
 // 瀏覽器規定要真的點一下才能做的事（選檔案、全螢幕）：等下一次點畫面
@@ -175,6 +177,32 @@ function nextBrowserVoice() {
 const rate = (d) => () => { const v = Math.min(1.4, Math.max(0.6, Math.round((settings.rate + d) * 100) / 100)); setOption("setRate", "rate", v); return { text: `×${v}` }; };
 const uiLang = (v) => () => { const r = choose("uiLangQuick", v); $("setUiLang").value = v; restart(); return r; };
 
+// ---------- 類別清單 ----------
+// 瀏覽器不准只用聲音打開原生下拉選單，所以另外做一個浮出來的清單；唸名稱或編號就切換，30 秒沒選自動收起
+const catMenu = $("catMenu");
+let catTimer = 0, catIds = [];   // catIds：畫面上每個編號對應的類別
+const catOpen = () => catMenu.matches(":popover-open");
+function closeCats() { clearTimeout(catTimer); if (catOpen()) catMenu.hidePopover(); }
+function showCats(act) {
+  if (act === "off") { closeCats(); return { on: false }; }
+  if ($("sheetBar").hidden || settings.source !== "sheet") return false;
+  catIds = [];
+  $("catMenuList").replaceChildren(...[...$("sheetTab").options].map((o, i) => {
+    catIds.push(o.value);
+    const b = Object.assign(document.createElement("button"), { type: "button", className: o.selected ? "on" : "", onclick: () => choose("sheetTab", o.value) });
+    b.append(Object.assign(document.createElement("b"), { textContent: i + 1 }), o.text);
+    return b;
+  }));
+  if (!catOpen()) catMenu.showPopover();
+  clearTimeout(catTimer);
+  catTimer = setTimeout(closeCats, 30000);
+  return { on: true };
+}
+$("sheetTab").addEventListener("change", closeCats);
+document.addEventListener("pointerdown", (e) => { if (catOpen() && !catMenu.contains(e.target)) closeCats(); });
+// 清單開著時 Esc 只收清單，不連影片放大、隱藏文字一起關
+window.addEventListener("keydown", (e) => { if (e.key === "Escape" && catOpen()) { e.stopImmediatePropagation(); closeCats(); } }, true);
+
 // ---------- 指令表 ----------
 // id、群組、中文說法、英文說法（第一個是顯示用的名稱）、執行函式。
 // sw：開關，可以接「開／關」（run 收到 "on"／"off"／"toggle"）；def 是沒說開關時的預設（例如「隱藏文字」就是開）
@@ -186,7 +214,7 @@ const COMMANDS = [
   C("pause", "vgPlay", ["暫停", "暫停播放", "停止", "停止播放", "音樂停"], ["pause", "stop", "stop playing", "stop the music"], () => (phase === "playing" || phase === "intro" ? press("btnPlay") : true)),
   C("next", "vgPlay", ["下一首", "下一曲", "下一首歌", "換一首", "換歌", "跳過這首", "下1首"], ["next", "next song", "next track", "skip song"], () => press("btnNext")),
   C("prev", "vgPlay", ["上一首", "上一曲", "上一首歌", "前一首", "上1首"], ["previous", "previous song", "previous track", "last song"], () => press("btnPrev")),
-  C("skip", "vgPlay", ["跳過簡介", "跳過介紹", "略過簡介", "略過介紹", "直接播放", "直接播歌"], ["skip intro", "skip the intro", "skip introduction"], () => { setSkip(true); return true; }),
+  C("skip", "vgPlay", ["跳過簡介", "跳過介紹", "略過簡介", "略過介紹", "直接播放", "直接播歌"], ["skip intro", "skip the intro", "skip introduction"], () => press("btnSkip")),
   C("restart", "vgPlay", ["從頭播放", "從頭播", "重頭播放", "從頭開始", "重新播放", "重播"], ["restart", "from the beginning", "play again", "start over"], () => { if (!inSong()) return false; player.seekTo(0, true); player.playVideo(); hourglass.fresh = true; return true; }),
   C("vol+", "vgPlay", ["大聲一點", "大聲", "大聲點", "音量大一點", "音量調高", "調高音量", "音量增加"], ["louder", "volume up", "turn it up"], () => setVol(curVol() + 15)),
   C("vol-", "vgPlay", ["小聲一點", "小聲", "小聲點", "音量小一點", "音量調低", "調低音量", "音量減少"], ["quieter", "volume down", "softer", "turn it down"], () => setVol(curVol() - 15)),
@@ -199,6 +227,7 @@ const COMMANDS = [
   C("loop-shuffle", "vgPlay", ["隨機播放", "隨機", "打亂順序"], ["shuffle", "random"], loop("shuffle"), { sw: true, def: "on" }),
 
   C("cat-all", "vgSong", ["全部類別", "所有類別", "全部歌曲", "所有歌曲"], ["all categories", "all songs"], () => !$("sheetBar").hidden && choose("sheetTab", "all"), { filter: true }),
+  C("cat-menu", "vgSong", ["類別選單", "類別", "類別清單", "下拉選單", "選類別", "選擇類別", "有哪些類別", "有什麼類別", "分類選單", "分類"], ["category list", "categories", "category", "category menu"], showCats, { sw: true, def: "on" }),
   C("fav-h", "vgSong", ["只播H", "最喜歡的", "最喜歡的歌", "喜好度高", "只播最喜歡的"], ["favorites", "my favorites", "favorite songs"], () => choose("favFilter", "H"), { filter: true }),
   C("fav-m", "vgSong", ["M以上", "喜好度中以上", "喜好度中"], ["medium and up"], () => choose("favFilter", "M"), { filter: true }),
   C("fav-l", "vgSong", ["L以上", "喜好度低以上", "喜好度低"], ["low and up"], () => choose("favFilter", "L"), { filter: true }),
@@ -223,10 +252,14 @@ const COMMANDS = [
   C("add", "vgSong", ["新增歌曲", "新增歌", "加一首歌"], ["add song", "add a song"], () => press("btnAdd")),
   C("scroll-", "vgSong", ["往上捲", "向上捲", "上捲", "往上捲動", "向上捲動", "往上滾", "清單上捲"], ["scroll up"], () => scrollList(-1)),
   C("scroll+", "vgSong", ["往下捲", "向下捲", "下捲", "往下捲動", "向下捲動", "往下滾", "清單下捲"], ["scroll down"], () => scrollList(1)),
+  C("scroll-top", "vgSong", ["滾輪最上", "滾到最上", "滾到最上面", "捲到最上", "捲到最上面", "滾動最上", "滾輪到最上", "滾輪最上面", "滾輪到最上面", "最上面", "回到最上面", "回到頂端"], ["scroll to top", "scroll to the top", "scroll top", "go to top"], () => scrollList(-Infinity)),
+  C("scroll-end", "vgSong", ["滾輪最下", "滾到最下", "滾到最下面", "捲到最下", "捲到最下面", "滾動最下", "滾輪到最下", "滾輪最下面", "滾輪到最下面", "最下面", "滾到底", "捲到底", "捲到底部"], ["scroll to bottom", "scroll to the bottom", "scroll bottom", "go to bottom"], () => scrollList(Infinity)),
 
   C("intro", "vgView", ["播放前簡介", "簡介", "歌曲簡介", "歌曲介紹", "介紹"], ["intro first", "intro", "song intro", "introduction"], check("optIntro"), SW),
   C("speak", "vgView", ["語音朗讀", "朗讀"], ["read aloud", "narration", "reading"], check("optSpeak"), SW),
   C("video", "vgView", ["影片", "顯示影片", "視頻"], ["video", "show video"], check("optVideo"), SW),
+  C("video-big", "vgView", ["影片放大", "放大影片", "影片全螢幕", "全螢幕影片", "影片滿版", "影片最大", "視頻放大"], ["video full screen", "full screen video", "enlarge video", "enlarge the video", "big video", "video fullscreen", "fullscreen video"], (act) => { if (phase === "idle") return false; const on = want(act, videoBig); setVideoBig(on); return { on }; }, { sw: true, def: "on" }),
+  C("video-small", "vgView", ["影片縮小", "縮小影片", "離開影片全螢幕", "退出影片全螢幕", "影片還原", "視頻縮小"], ["exit video", "shrink video", "shrink the video", "small video", "exit video full screen", "exit full screen video"], () => { setVideoBig(false); return true; }),
   C("disco", "vgView", ["燈球", "舞廳燈球", "舞廳燈", "登球", "燈求", "迪斯可"], ["disco ball", "disco", "disco light"], check("optDisco"), SW),
   C("scene", "vgView", ["隱藏文字", "只看場景", "只看客廳"], ["hide text", "scene only", "room only"], check("optScene"), { sw: true, def: "on" }),
   C("text", "vgView", ["文字", "恢復文字", "所有文字"], ["text", "all text"], (act) => { const on = act === "toggle" ? settings.scene : act === "on"; check("optScene")(on ? "off" : "on"); return { on }; }, SW),
@@ -298,6 +331,11 @@ const PARAMS = [
     const n = toNum(m[1] ?? m[2] ?? m[3]), s = visibleSongs()[n - 1];
     return { text: s?.title, run: () => (s ? (playSong(s.id), true) : false), drop: true };
   } },
+  // 類別清單開著時的編號：「第三個」「三號」「3」
+  { g: "vgSong", ex: ["第三個（類別選單開著時）", "number 3 (while the category list is open)"], re: `第${NUM}個?|^${NUM}[號個]?$|number ${NUM}`, make: (m) => {
+    const id = catOpen() && catIds[toNum(m[1] ?? m[2] ?? m[3]) - 1];
+    return id && { c: id === "all" ? BY_ID["cat-all"] : catCmds().find((c) => c.id === "tab:" + id), slow: true };
+  } },
   { g: "vgSong", ex: ["搜尋＋文字", "search + text"], re: "(?:搜尋|搜索|尋找|search for|search)(.+)$", make: (m) => { const q = tail(m[1]).trim(); return { text: q, run: () => setSearch(q), slow: true }; } },
   { g: "vgPlay", ex: ["音量五十", "volume 50"], re: `(?:音量|volume)${TO}(?:百分之)?${NUM}(?: ?(?:%|percent|趴))?`, make: (m) => ({ run: () => setVol(toNum(m[1])), slow: true }) },
   { g: "vgPlay", ex: ["快轉三十秒", "forward 30 seconds"], re: `(?:快轉|快進|往前|fast forward|forward) ?(?:${NUM} ?(分|minutes?)?(?:鐘|秒| ?seconds?)?)?`, make: (m) => ({ run: () => seek(m[1] ? toNum(m[1]) * (m[2] ? 60 : 1) : 30), slow: true }) },
@@ -333,10 +371,8 @@ function buildAliases() {
 const nameOf = (c) => { const en = settings.uiLang === "en"; return shown((en ? c.en[0] : c.zh[0]) || (en ? c.def0.en[0] : c.def0.zh[0])); };
 // 試算表的分頁名稱就是類別，會增加、改名，所以每次解析時才讀
 // 有英文名稱的（CAT_EN）中英文都認
-const tabAliases = () => (settings.source === "sheet" ? settings.sheets : []).flatMap((x) => {
-  const en = CAT_EN[x.name.trim()] ?? x.name, c = C("tab:" + x.gid, "vgSong", [x.name], [en], () => choose("sheetTab", x.gid), { filter: true });
-  return [...new Set([norm(x.name), norm(en)])].map((n) => [n, { c }]);
-}).filter(([n]) => n);
+const catCmds = () => (settings.source === "sheet" ? settings.sheets : []).map((x) => C("tab:" + x.gid, "vgSong", [x.name, ...(CAT_SAY[x.name.trim()] ?? [])], [CAT_EN[x.name.trim()] ?? x.name], () => choose("sheetTab", x.gid), { filter: true }));
+const tabAliases = () => catCmds().flatMap((c) => [...new Set([...c.zh, ...c.en].map(norm))].map((n) => [n, { c }])).filter(([n]) => n);
 
 const latin = (c) => !!c && /[a-z0-9]/.test(c);
 // 英文要整個單字才算（play 不能比到 display）
@@ -372,7 +408,9 @@ function parse(raw) {
     cmds.push(x);
   });
   // 只說「取消」，或對話框開著時只說「關閉」：按取消
-  if (pending && toks.length === 1 && (/取消|cancel/.test(pending.word) || (pending.act === "off" && dlgOpen()))) cmds.push({ c: BY_ID.cancel });
+  if (pending && toks.length === 1 && (/取消|cancel/.test(pending.word) || (pending.act === "off" && (dlgOpen() || catOpen())))) cmds.push({ c: BY_ID.cancel });
+  // 「民歌類別」「類別口琴」是直接切換，不用再開清單
+  if (cmds.some((x) => x.c?.filter)) for (let k = cmds.length; k--;) if (cmds[k].c?.id === "cat-menu") cmds.splice(k, 1);
   for (const x of cmds) { x.said = !!x.act; if (x.c?.sw) x.act ??= x.c.def ?? "toggle"; }
   // 「播放下一首」「播放第三首」不用先播目前這首；「播放民歌」先換範圍再播
   const i = cmds.findIndex((x) => x.c?.id === "play");
@@ -383,7 +421,7 @@ function parse(raw) {
   }
   const total = text.replace(FILLER, "").replace(/ /g, "").length;
   const used = toks.reduce((n, t) => n + t.word.replace(FILLER, "").replace(/ /g, "").length, 0);
-  return { cmds, cover: total ? used / total : 0, text };
+  return { cmds, cover: total ? used / total : toks.length ? 1 : 0, text };
 }
 
 function scan(text) {
@@ -458,7 +496,7 @@ function handle(alternatives) {
     let res;
     try { res = x.run ? x.run() : x.c.run(x.act, x.song); } catch (e) { console.error(e); res = false; }
     if (res?.quiet) continue;
-    const name = x.c ? (x.c.def0 ? nameOf(x.c) : shown(x.c.zh[0])) : "";
+    const name = x.c ? (x.c.def0 ? nameOf(x.c) : catName(x.c.zh[0])) : "";
     if (!res) { bad++; out.push(`${x.text || name}（${tr("vUnavailable")}）`); continue; }
     if (res.err) { bad++; out.push(res.err); continue; }
     out.push([name + (typeof res.on === "boolean" ? tr(res.on ? "vOn" : "vOff") : ""), res.text || x.text].filter(Boolean).join(" "));
