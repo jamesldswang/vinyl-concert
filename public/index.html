@@ -74,8 +74,8 @@
     <div class="room" aria-hidden="true">
       <div class="room-img">
         <div class="fx lampglow"></div><div class="fx lampglow l2"></div>
-        <div class="fx tube t1"></div><div class="fx tube t2"></div>
-        <div class="fx disc"><div class="disc-label"></div></div>
+        <div class="fx tube t1"></div><div class="fx tube t2"></div><div class="fx tube t3"></div><div class="fx tube t4"></div>
+        <div class="fx vinyl"><div class="vinyl-shine"></div></div><div class="fx disc"><div class="disc-label"></div></div>
         <div class="fx woofer"></div><div class="fx woofer w2"></div>
         <svg class="fx steam s1" viewBox="0 0 50 90"><path d="M20 88q-8-12 0-24t0-24t0-24"/><path d="M32 86q-8-12 0-24t0-24"/></svg>
         <svg class="fx steam s2" viewBox="0 0 50 90"><path d="M20 88q-8-12 0-24t0-24t0-24"/><path d="M32 86q-8-12 0-24t0-24"/></svg>
@@ -121,7 +121,7 @@
   <aside class="list">
     <h2 class="list-title" data-i18n="listTitle">今晚曲目</h2>
     <div class="sheet-bar" id="sheetBar" hidden>
-      <select id="sheetTab" data-i18n-title="sheetTabTitle" title="歌單來源：Google 試算表分頁"></select>
+      <select id="sheetTab" data-i18n-title="sheetTabTitle" title="類別：Google 試算表的分頁"></select>
       <button id="btnSheetReload" data-i18n-title="sheetReload" title="重新從試算表載入">⟳</button>
     </div>
     <div class="list-head">
@@ -143,6 +143,7 @@
   <form method="dialog" id="songForm">
     <h3 id="dlgTitle">新增歌曲</h3>
     <label><span data-i18n="fTitle">歌名 *</span><input name="title" required></label>
+    <label id="tabField" hidden><span data-i18n="fTab">類別（試算表分頁）</span><select name="tab"></select></label>
     <label><span data-i18n="fYoutube">YouTube 連結 *</span><input name="youtube" required placeholder="https://www.youtube.com/watch?v=…"></label>
     <div class="row">
       <label><span data-i18n="composer">作曲</span><input name="composer"></label>
@@ -194,7 +195,7 @@
       <input type="text" id="setCsvFolder" spellcheck="false">
     </label>
     <p class="hint" data-i18n="folderHint">可以填 Google 雲端硬碟同步資料夾，例如 G:\我的雲端硬碟\…；留空恢復預設。</p>
-    <label><span data-i18n="sheetLabel">Google 試算表網址（每個分頁是一份歌單）</span>
+    <label><span data-i18n="sheetLabel">Google 試算表網址（每個分頁是一個類別）</span>
       <input type="text" id="setSheetUrl" spellcheck="false" placeholder="https://docs.google.com/spreadsheets/d/…">
     </label>
     <label><span data-i18n="scriptLabel">Worker 網址（寫回試算表用；也可填 Apps Script 網址）</span>

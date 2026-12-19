@@ -24,17 +24,26 @@ const parseFav = (v) => { v = String(v || "").trim().toUpperCase().charAt(0); re
 // ---------- 資料 ----------
 let songs = load("vinyl.songs", []);
 let settings = Object.assign({ seconds: 60, rate: 1, voice: "", engine: "gemini", ttsVoice: "Kore", loop: "none", intro: true, speak: true, video: false, disco: false, bright: 100, uiLang: "zh-TW", introLang: "ui", langFilter: "", favFilter: "",
-  // 歌單來源：source "sheet" 表示目前清單是從 Google 試算表的分頁載入（sheetTab 是選單值："today" 或分頁 gid）
-  source: "", sheetTab: "today", sheetGid: "", sheetName: "", sheetHeader: [], sheetDirty: false, sheetHash: "" },
+  // 歌單來源：source "sheet" 表示清單是從 Google 試算表載入（所有分頁一起載入，每首歌的 s.tab 是所屬分頁的 gid）
+  // sheetTab 是目前看哪個類別："all" 或分頁 gid；sheets 是載入過的分頁 [{gid, name, header, hash, sig}]
+  source: "", sheetTab: "all", sheets: [] },
   load("vinyl.settings", {}));
+// 舊版一次只載入一個分頁：有未存回的修改就轉成新格式保留（sig 空白＝有修改），其餘等重新載入
+if (settings.sheetTab === "today") settings.sheetTab = "all";
+if ("sheetGid" in settings) {
+  if (settings.source === "sheet" && settings.sheetGid && settings.sheetDirty) {
+    for (const s of songs) s.tab = settings.sheetGid;
+    settings.sheets = [{ gid: settings.sheetGid, name: settings.sheetName, header: settings.sheetHeader, hash: settings.sheetHash, sig: "" }];
+  }
+  for (const k of ["sheetGid", "sheetName", "sheetHeader", "sheetDirty", "sheetHash"]) delete settings[k];
+  localStorage.setItem("vinyl.settings", JSON.stringify(settings));
+}
 
 function load(key, fallback) {
   try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; }
 }
 function saveSongs() {
   localStorage.setItem("vinyl.songs", JSON.stringify(songs));
-  // 試算表的歌單在本機改過、還沒存回：下次開網頁先不自動重新載入，免得改的東西不見
-  if (settings.source === "sheet" && !settings.sheetDirty) { settings.sheetDirty = true; saveSettings(); }
   renderList();
 }
 function saveSettings() { localStorage.setItem("vinyl.settings", JSON.stringify(settings)); }
@@ -109,7 +118,9 @@ const isOn = (s) => s.enabled !== false;
 const matchLang = (s) => !settings.langFilter || (settings.langFilter === "none" ? !s.lang : s.lang === settings.langFilter);
 // 喜好度篩選：選 M 就播 H 和 M（"" 全部都播，未評的歌只在全部時播）
 const matchFav = (s) => !settings.favFilter || (FAV_RANK[s.fav] || 0) >= FAV_RANK[settings.favFilter];
-const matchFilter = (s) => matchLang(s) && matchFav(s);
+// 類別（試算表分頁）篩選：「全部類別」就整份都播
+const matchTab = (s) => settings.source !== "sheet" || settings.sheetTab === "all" || s.tab === settings.sheetTab;
+const matchFilter = (s) => matchTab(s) && matchLang(s) && matchFav(s);
 const inPool = (s) => isOn(s) && matchFilter(s);
 // 開始播放的第一首：隨機模式也隨機挑（沒播過的優先），否則從清單第一首有勾選的開始
 const firstOn = () => settings.loop === "shuffle" && songs.filter(inPool).length > 1 ? pickShuffle(songs.filter(inPool)) : songs.find(inPool)?.id;
@@ -134,7 +145,7 @@ function renderList() {
     pick.addEventListener("click", (e) => e.stopPropagation());
     pick.addEventListener("change", () => { s.enabled = pick.checked; saveSongs(); });
     li.querySelector(".t").textContent = s.title;
-    li.querySelector(".s").textContent = [s.singer, s.year, langShort(s.lang), s.fav && tr("favTag", { v: s.fav })].filter(Boolean).join(" · ") || "—";
+    li.querySelector(".s").textContent = [settings.source === "sheet" && settings.sheetTab === "all" && sheetName(s.tab), s.singer, s.year, langShort(s.lang), s.fav && tr("favTag", { v: s.fav })].filter(Boolean).join(" · ") || "—";
     li.addEventListener("click", (e) => {
       const op = e.target.dataset?.op;
       if (!op) return playSong(s.id);
@@ -142,8 +153,9 @@ function renderList() {
       const i = songs.indexOf(s);
       if (op === "edit") openEditor(s);
       if (op === "del" && confirm(tr("confirmDel", { t: s.title }))) { songs.splice(i, 1); saveSongs(); }
-      if (op === "up" && i > 0) { [songs[i - 1], songs[i]] = [songs[i], songs[i - 1]]; saveSongs(); }
-      if (op === "down" && i < songs.length - 1) { [songs[i + 1], songs[i]] = [songs[i], songs[i + 1]]; saveSongs(); }
+      // 只在同一個類別裡換順序
+      if (op === "up" && i > 0 && songs[i - 1].tab === s.tab) { [songs[i - 1], songs[i]] = [songs[i], songs[i - 1]]; saveSongs(); }
+      if (op === "down" && i < songs.length - 1 && songs[i + 1].tab === s.tab) { [songs[i + 1], songs[i]] = [songs[i], songs[i + 1]]; saveSongs(); }
     });
     ol.appendChild(li);
   }
@@ -173,6 +185,11 @@ function openEditor(song) {
   $("dlgTitle").textContent = tr(song ? "dlgEdit" : "dlgAdd");
   for (const f of FIELDS) form.elements[f].value = song?.[f] ?? "";
   formIntroLang = song?.introLang || "";
+  // 試算表的歌單：新增時選要放進哪個類別；編輯時只顯示，不能換
+  const inSheet = settings.source === "sheet" && settings.sheets.length > 0, tabSel = form.elements.tab;
+  $("tabField").hidden = !inSheet;
+  tabSel.disabled = !!song;
+  fillSelect(tabSel, settings.sheets.map((x) => [x.gid, x.name]), song ? song.tab : settings.sheetTab === "all" ? settings.sheets[0]?.gid : settings.sheetTab);
   setHint("");
   $("dlgSong").showModal();
 }
@@ -188,7 +205,11 @@ $("dlgSong").addEventListener("close", () => {
   if ($("dlgSong").returnValue !== "save") return;
   const data = formData();
   if (editing) Object.assign(editing, data);
-  else songs.push({ id: newId(), ...data });
+  else if (settings.source === "sheet" && form.elements.tab.value) {
+    // 接在同類別最後一首後面
+    const tab = form.elements.tab.value, last = songs.findLastIndex((s) => s.tab === tab);
+    songs.splice(last < 0 ? songs.length : last + 1, 0, { id: newId(), ...data, tab });
+  } else songs.push({ id: newId(), ...data });
   saveSongs();
   // 先在背景把這首的簡介語音準備好
   if (settings.engine === "gemini" && settings.speak) fetchTts(introScript(data), scriptLang(data)).catch(() => {});
@@ -404,16 +425,24 @@ window.onYouTubeIframeAPIReady = () => {
   const p = new YT.Player("player", {
     playerVars: { rel: 0, modestbranding: 1, playsinline: 1 },
     events: {
-      onReady: () => { if (p !== player) return; playerReady = true; if (pendingVideo) { player.loadVideoById(pendingVideo); pendingVideo = null; } },
+      onReady: () => { if (p !== player) return; playerReady = true; if (pendingVideo) { player.loadVideoById(pendingVideo); pendingVideo = null; } else if (preload) beginPreload(); },
       onStateChange: (e) => {
         if (p !== player) return;   // 已經被 rebuildPlayer() 換掉的舊播放器
+        if (preload) {   // 簡介中在背後預先載入：一開始播就停回開頭，畫面狀態不動
+          if (e.data === YT.PlayerState.PLAYING) { player.pauseVideo(); player.seekTo(0, true); preload.ready = true; }
+          return;
+        }
         if (e.data === YT.PlayerState.PLAYING || e.data === YT.PlayerState.PAUSED || e.data === YT.PlayerState.ENDED) hideLoading();
         if (e.data === YT.PlayerState.PLAYING) setPhase("playing");
-        else if (e.data === YT.PlayerState.PAUSED && phase === "playing") setPhase("paused");
+        else if (e.data === YT.PlayerState.PAUSED && phase === "playing") {
+          // 預先載入的影片剛開聲音就自己停下來，是瀏覽器擋下有聲播放，不是使用者按暫停
+          if (Date.now() - unmutedAt < 3000) showBlocked(); else setPhase("paused");
+        }
         else if (e.data === YT.PlayerState.ENDED && phase !== "idle") onSongEnd();
       },
       onError: (e) => {
         if (p !== player) return;
+        if (preload) { preload.failed = true; return; }   // 簡介照常念完，開始播時再載入一次並顯示錯誤
         const msg = tr({ 2: "errLink", 5: "errPlayer", 100: "errGone", 101: "errEmbed", 150: "errEmbed", 153: "errFile" }[e.data] || "errPlay");
         hideLoading(true);
         $("phase").textContent = tr("errNext", { m: msg });
@@ -427,7 +456,7 @@ window.onYouTubeIframeAPIReady = () => {
 // YouTube 播放器元件一直沒準備好（程式沒載到，或嵌入框卡住）：整個重建
 function rebuildPlayer() {
   try { player?.destroy?.(); } catch {}
-  player = null; playerReady = false;
+  player = null; playerReady = false; mutedByPreload = false;
   const box = document.createElement("div");
   box.id = "player";
   $("player") ? $("player").replaceWith(box) : $("videoWrap").append(box);
@@ -436,6 +465,28 @@ function rebuildPlayer() {
   const sc = document.createElement("script");
   sc.src = "https://www.youtube.com/iframe_api";
   document.head.append(sc);
+}
+
+// ---------- 簡介時預先載入 ----------
+// YouTube 的 cueVideoById 不會真的緩衝，所以用靜音播放讓它開始載入，一播就停回開頭；
+// 簡介念完（或按跳過）時 startVideo() 再開聲音播放，幾乎不用等
+let preload = null;          // { vid, ready, failed }
+let mutedByPreload = false;  // 靜音是預先載入造成的（使用者自己按的靜音不動）
+let unmutedAt = 0;
+function preloadVideo(vid) {
+  preload = vid ? { vid, ready: false, failed: false } : null;
+  if (preload && playerReady) beginPreload();
+}
+function beginPreload() {
+  if (!player.isMuted()) { player.mute(); mutedByPreload = true; }
+  player.loadVideoById(preload.vid);
+}
+// 結束預先載入並恢復聲音；回傳這支影片是不是已經在載入（不用重新載入）
+function takePreload(vid) {
+  const pre = preload;
+  preload = null;
+  if (mutedByPreload && playerReady) { player.unMute(); mutedByPreload = false; unmutedAt = Date.now(); }
+  return playerReady && pre?.vid === vid && !pre.failed;
 }
 
 function current() { return songs.find((s) => s.id === currentId); }
@@ -494,6 +545,7 @@ function playSong(id, { skipIntro = false, back = false } = {}) {
   const s = songs.find((x) => x.id === id);
   if (!s) return;
   stopIntro();
+  preload = null;
   if (playerReady) player.stopVideo(); else pendingVideo = null;
   currentId = id;
   if (!played.includes(id)) { played.push(id); savePlayed(); }
@@ -516,6 +568,7 @@ function startIntro(s) {
   $("introText").textContent = text;
   $("introBox").hidden = false;
   setPhase("intro");
+  preloadVideo(videoId(s.youtube));
   if (settings.speak) {
     // 朗讀模式：唸完才放歌
     introMode = "narrate";
@@ -569,10 +622,12 @@ const VIDEO_RETRIES = 2;   // 影片 20 秒還沒開始播：自動重新載入�
 function startVideo(retry = 0) {
   const s = current();
   const vid = videoId(s?.youtube);
+  const loaded = takePreload(vid) && !retry;
   if (!vid) { $("phase").textContent = tr("noLink"); return; }
   setPhase("playing");
   showLoading(4, retry ? tr("videoRetry", { n: retry, max: VIDEO_RETRIES }) : tr("loadVideo"));
-  if (playerReady) { if (retry) player.stopVideo(); player.loadVideoById(vid); } else pendingVideo = vid;
+  if (loaded) player.playVideo();
+  else if (playerReady) { if (retry) player.stopVideo(); player.loadVideoById(vid); } else pendingVideo = vid;
   if (!retry) prefetchNext();
   watchAutoplay(vid, retry);
 }
@@ -580,6 +635,11 @@ function startVideo(retry = 0) {
 // 簡介念完後是程式自動開始播歌，瀏覽器有時會擋下（畫面寫播放中，影片卻沒動）。
 // 6 秒後檢查一次：沒在播就明確提示，按 ▶ 即可開始（按鍵是使用者操作，瀏覽器會放行）
 let autoplayTimer = null, slowVideoTimer = null;
+function showBlocked() {
+  setPhase("paused");
+  $("phase").textContent = tr("autoplayBlocked");
+  $("btnPlay").classList.add("nudge");
+}
 function watchAutoplay(vid, retry = 0) {
   clearTimeout(autoplayTimer);
   autoplayTimer = setTimeout(() => {
@@ -588,9 +648,7 @@ function watchAutoplay(vid, retry = 0) {
     if (st === YT.PlayerState.PLAYING || st === YT.PlayerState.BUFFERING) return;
     hideLoading(true);
     if (player.getVideoData?.().video_id !== vid) player.cueVideoById(vid);
-    setPhase("paused");
-    $("phase").textContent = tr("autoplayBlocked");
-    $("btnPlay").classList.add("nudge");
+    showBlocked();
   }, 6000);
   // 一直在緩衝（網路慢）：20 秒後自動重新載入（播放器元件還沒準備好就整個重建）；重試幾次還不行，才收起載入條請使用者按 ▶ 再試
   clearTimeout(slowVideoTimer);
@@ -608,6 +666,15 @@ function watchAutoplay(vid, retry = 0) {
     $("btnPlay").classList.add("nudge");
   }, 20000);
 }
+
+// 畫面狀態平常靠 YouTube 的狀態通知切換；漏掉一次，就會音樂在播、畫面卻停在「暫停」，唱片、喇叭、真空管都不動。
+// 每秒核對一次，連續兩次都是「影片在播、畫面沒在播」就改回播放中
+let outOfSync = 0;
+setInterval(() => {
+  const off = playerReady && (phase === "paused" || phase === "idle") && player.getPlayerState?.() === YT.PlayerState.PLAYING;
+  outOfSync = off ? outOfSync + 1 : 0;
+  if (outOfSync >= 2) { outOfSync = 0; hideLoading(); setPhase("playing"); }
+}, 1000);
 
 function nextId(step = 1) {
   const pool = songs.filter(inPool);
@@ -657,7 +724,7 @@ $("btnPlay").onclick = () => {
     if (phase === "playing") { pendingVideo = null; hideLoading(true); setPhase("paused"); }
     else { rebuildPlayer(); startVideo(); }
   }
-  else if (phase === "playing") player.pauseVideo();
+  else if (phase === "playing") { unmutedAt = 0; player.pauseVideo(); }
   else if (phase === "paused") { player.unMute?.(); player.playVideo(); }
 };
 $("btnNext").onclick = () => { const id = nextId(1) ?? firstOn(); if (id) playSong(id); };
@@ -905,7 +972,8 @@ function importCsv(buf) {
   const replace = songs.length && confirm(tr("csvReplace", { n: imported.length }));
   songs = replace ? imported : songs.concat(imported);
   // 改用 CSV 的歌單：之後存檔存到資料夾，不再寫回試算表
-  Object.assign(settings, { source: "", sheetDirty: false });
+  Object.assign(settings, { source: "", sheets: [] });
+  for (const s of songs) delete s.tab;
   saveSettings();
   fillSheetSelect();
   saveSongs();
@@ -936,44 +1004,33 @@ async function saveToFolder() {
   return true;
 }
 
-// ---------- Google 試算表（每個分頁是一份歌單） ----------
+// ---------- Google 試算表（每個分頁是一個類別） ----------
+// 每次載入都重新讀分頁清單並載入所有分頁，所以試算表新增、改名、刪除分頁都會自動跟上
 let sheetCfg = {};      // 伺服器的 sheetId、scriptUrl
-let sheetTabs = [];     // [{gid, name}]
-const WEEKDAYS = ["星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六"];
-const todayTab = () => sheetTabs.find((t) => t.name.includes(WEEKDAYS[new Date().getDay()]));
-const resolveTab = (v) => (v === "today" ? todayTab() : sheetTabs.find((t) => t.gid === v));
-const saveTarget = () => (settings.source === "sheet" ? settings.sheetName : CSV_NAME);
+let sheetLoadSeq = 0;   // 只採用最後一次載入的結果
+const sheetName = (gid) => settings.sheets.find((x) => x.gid === gid)?.name || "";
+// 本機改過、還沒存回的分頁：拿現在要寫回的內容和載入時的比
+const rowsSig = (x) => hashText(JSON.stringify(buildSheetRows(x).rows));
+const dirtySheets = () => (settings.source === "sheet" ? settings.sheets.filter((x) => rowsSig(x) !== x.sig) : []);
+const tabNames = (list) => list.map((x) => x.name).join("、");
+const saveTarget = () => (settings.source === "sheet" ? tabNames(dirtySheets()) || "Google Sheets" : CSV_NAME);
 const saveOut = () => (settings.source === "sheet" ? saveToSheet() : saveToFolder());
 
 async function initSheet() {
   try { sheetCfg = await (await fetch("/api/config")).json(); } catch { return; }
   const on = !!(sheetCfg.sheetId || sheetCfg.scriptUrl);
   $("sheetBar").hidden = $("btnSheetSave").hidden = !on;
-  sheetTabs = [];
-  if (!on) return fillSheetSelect();
-  try {
-    const d = await (await fetch("/api/sheet/tabs")).json();
-    if (d.error) throw new Error(d.error);
-    sheetTabs = d.tabs;
-  } catch (e) { fillSheetSelect(); return toast(tr("sheetTabsFail", { e: e.message })); }
   fillSheetSelect();
-  // 試算表為主：每次開網頁重新載入（「今天」會自動換成當天的分頁）
-  if (settings.source === "sheet") {
-    if (!settings.sheetDirty) return loadSheetTab(settings.sheetTab);
-    // 本機有沒存回的修改：先保留；若試算表這段時間被改過（例如另一個 AI 換了曲子）就提醒
-    const now = await readSheetText(settings.sheetGid).catch(() => null);
-    toast(tr(now !== null && hashText(now) !== settings.sheetHash ? "sheetDirtyChanged" : "sheetDirtyKept"), 6000);
-  }
+  // 試算表為主：每次開網頁重新載入；本機改過還沒存回的分頁先保留
+  if (on && settings.source === "sheet") loadSheets({ keepDirty: true });
 }
 
 function fillSheetSelect() {
   const sel = $("sheetTab");
   if (!sel) return;
-  const t = todayTab(), items = [];
-  if (settings.source !== "sheet") items.push(["", tr("sheetPick")]);
-  if (t) items.push(["today", tr("sheetToday", { t: t.name })]);
-  items.push(...sheetTabs.map((x) => [x.gid, x.name]));
-  fillSelect(sel, items, settings.source === "sheet" ? settings.sheetTab : "");
+  const on = settings.source === "sheet", items = on ? [] : [["", tr("sheetPick")]];
+  items.push(["all", tr("sheetAll")], ...settings.sheets.map((x) => [x.gid, x.name]));
+  fillSelect(sel, items, on ? settings.sheetTab : "");
 }
 
 async function readSheetText(gid) {
@@ -988,42 +1045,84 @@ function hashText(s) {
   return (h >>> 0).toString(36) + ":" + s.length;
 }
 
-async function loadSheetTab(v) {
-  const tab = resolveTab(v);
-  if (!tab) return fillSheetSelect();
-  let text;
-  try { text = await readSheetText(tab.gid); } catch (e) { fillSheetSelect(); return alert(tr("sheetReadFail", { t: tab.name, e: e.message })); }
-  const res = parseSongs(parseCsv(text));
-  if (res.error) { fillSheetSelect(); return alert(tr(res.error)); }
+async function loadSheets({ keepDirty = false } = {}) {
+  const seq = ++sheetLoadSeq;
+  $("btnSheetReload").disabled = true;
+  try {
+    let tabs;
+    try {
+      const d = await (await fetch("/api/sheet/tabs")).json();
+      if (d.error) throw new Error(d.error);
+      tabs = d.tabs;
+    } catch (e) { if (seq === sheetLoadSeq) { fillSheetSelect(); toast(tr("sheetTabsFail", { e: e.message }), 6000); } return; }
+    // 同時讀，但最多 6 個，分頁多時才不會被 Google 擋
+    const got = [];
+    let next = 0;
+    await Promise.all(Array.from({ length: 6 }, async () => {
+      while (next < tabs.length) {
+        const i = next++;
+        try { got[i] = { text: await readSheetText(tabs[i].gid) }; } catch (e) { got[i] = { error: e.message }; }
+      }
+    }));
+    if (seq === sheetLoadSeq) applySheets(tabs, got, keepDirty);
+  } finally { if (seq === sheetLoadSeq) $("btnSheetReload").disabled = false; }
+}
+
+function applySheets(tabs, got, keepDirty) {
+  const wasSheet = settings.source === "sheet";
+  const dirty = new Set(keepDirty ? dirtySheets().map((x) => x.gid) : []);
   // 同一首歌沿用原本的 id，隨機播放「這一輪播過」的紀錄才不會不見
-  const old = new Map(songs.map((s) => [videoId(s.youtube) + "|" + s.title, s.id])), taken = new Set();
-  for (const s of res.list) {
-    const id = old.get(videoId(s.youtube) + "|" + s.title);
-    if (id && !taken.has(id)) s.id = id;
+  const key = (s) => videoId(s.youtube) + "|" + s.title;
+  const old = new Map(), taken = new Set();
+  for (const s of songs) { old.set(key(s), s.id); old.set(s.tab + "|" + key(s), s.id); }
+  const list = [], sheets = [], failed = [], skipped = [], changed = [], kept = [];
+  tabs.forEach((tab, i) => {
+    const { text, error } = got[i], prev = wasSheet && settings.sheets.find((x) => x.gid === tab.gid);
+    const keep = () => { sheets.push({ ...prev, name: tab.name }); list.push(...songs.filter((s) => s.tab === tab.gid)); };
+    if (error) { failed.push(`${tab.name}（${error}）`); if (prev) keep(); return; }   // 這次讀不到：先用上次的
+    if (dirty.has(tab.gid)) { (hashText(text) === prev.hash ? kept : changed).push(tab); return keep(); }
+    const res = parseSongs(parseCsv(text));
+    if (res.error) { skipped.push(tab); return; }   // 沒有歌單表頭的分頁（例如說明頁）
+    for (const s of res.list) s.tab = tab.gid;
+    list.push(...res.list);
+    sheets.push({ gid: tab.gid, name: tab.name, header: res.header, hash: hashText(text), fresh: true });
+  });
+  if (!sheets.length) { fillSheetSelect(); return alert(tr("sheetReadFail", { t: "Google Sheets", e: failed.join("、") || tr("csvNeedCols") })); }
+  for (const s of list) {
+    const id = [old.get(s.tab + "|" + key(s)), old.get(key(s))].find((x) => x && !taken.has(x));
+    if (id) s.id = id;
     taken.add(s.id);
   }
-  songs = res.list;
-  Object.assign(settings, { source: "sheet", sheetTab: v, sheetGid: tab.gid, sheetName: tab.name, sheetHeader: res.header, sheetHash: hashText(text) });
+  songs = list;
+  for (const x of sheets) if (x.fresh) { delete x.fresh; x.sig = rowsSig(x); }
+  Object.assign(settings, { source: "sheet", sheets });
+  if (!sheets.some((x) => x.gid === settings.sheetTab)) settings.sheetTab = "all";
   localStorage.setItem("vinyl.songs", JSON.stringify(songs));
-  settings.sheetDirty = false;
   saveSettings();
   fillSheetSelect();
   renderList();
-  toast(tr("sheetLoaded", { t: tab.name, n: songs.length }));
+  toast([
+    tr("sheetLoadedAll", { k: sheets.length, n: songs.length }),
+    failed.length && tr("sheetSomeFail", { t: failed.join("、") }),
+    skipped.length && tr("sheetSkipped", { t: tabNames(skipped) }),
+    changed.length && tr("sheetDirtyChanged", { t: tabNames(changed) }),
+    kept.length && tr("sheetDirtyKept", { t: tabNames(kept) }),
+  ].filter(Boolean).join("\n"), failed.length || skipped.length || changed.length || kept.length ? 7000 : 2600);
 }
 
-// 依分頁原本的表頭排出每一列；播放器沒有的欄位用 s.extra 原樣帶回，序號重新編。
+// 依分頁原本的表頭排出這個分頁的每一列；播放器沒有的欄位用 s.extra 原樣帶回，序號重新編。
 // 新歌的「分類」填這個分頁最常見的分類，其他欄位（例如 Favorite）留空
 const CAT_HEADS = ["分類", "分类", "category"];
-function buildSheetRows() {
-  const header = settings.sheetHeader?.length ? settings.sheetHeader : CSV_HEADERS;
+function buildSheetRows(sheet) {
+  const header = sheet.header?.length ? sheet.header : CSV_HEADERS;
+  const mine = songs.filter((s) => s.tab === sheet.gid);
   const common = {};
   for (const h of header.filter((x) => CAT_HEADS.includes(normHead(x)))) {
     const count = {};
-    for (const s of songs) if (s.extra?.[h]) count[s.extra[h]] = (count[s.extra[h]] || 0) + 1;
+    for (const s of mine) if (s.extra?.[h]) count[s.extra[h]] = (count[s.extra[h]] || 0) + 1;
     common[h] = Object.keys(count).sort((a, b) => count[b] - count[a])[0];
   }
-  const rows = songs.map((s, i) => header.map((h) => {
+  const rows = mine.map((s, i) => header.map((h) => {
     const n = normHead(h);
     if (!n) return "";
     const f = FIELDS.find((k) => HEADER_ALIASES[k].includes(n));
@@ -1036,32 +1135,42 @@ function buildSheetRows() {
   return { header, rows };
 }
 
+// 只寫回有改過的分頁，其他分頁不動
 async function saveToSheet() {
   if (!sheetCfg.scriptUrl) { alert(tr("sheetNoScript")); return false; }
-  if (settings.source !== "sheet" || !settings.sheetGid) { alert(tr("sheetNoTab")); return false; }
-  // 存回是整個分頁覆寫：試算表在載入後被改過（例如換了曲子），先問，免得把別人的修改蓋掉
-  const now = await readSheetText(settings.sheetGid).catch(() => null);
-  if (now !== null && settings.sheetHash && hashText(now) !== settings.sheetHash && !confirm(tr("sheetChangedAsk", { t: settings.sheetName }))) return false;
-  const d = await postJson("/api/sheet/write?gid=" + settings.sheetGid, buildSheetRows()).catch(() => ({ error: tr("noServerAlert") }));
-  if (d.error) { alert(tr("sheetSaveFail", { e: d.error })); return false; }
-  settings.sheetDirty = false;
-  settings.sheetHash = await readSheetText(settings.sheetGid).then(hashText).catch(() => "");
-  saveSettings();
-  toast(tr("savedTo", { f: settings.sheetName }));
-  return true;
+  if (settings.source !== "sheet") { alert(tr("sheetNoTab")); return false; }
+  const todo = dirtySheets(), saved = [];
+  if (!todo.length) { toast(tr("sheetNothing")); return true; }
+  for (const x of todo) {
+    // 存回是整個分頁覆寫：試算表在載入後被改過（例如換了曲子），先問，免得把別人的修改蓋掉
+    const now = await readSheetText(x.gid).catch(() => null);
+    if (now !== null && x.hash && hashText(now) !== x.hash && !confirm(tr("sheetChangedAsk", { t: x.name }))) continue;
+    const data = buildSheetRows(x);
+    const d = await postJson("/api/sheet/write?gid=" + x.gid, data).catch(() => ({ error: tr("noServerAlert") }));
+    if (d.error) { alert(tr("sheetSaveFail", { e: `${x.name}：${d.error}` })); continue; }
+    x.sig = hashText(JSON.stringify(data.rows));
+    x.hash = "";
+    saveSettings();   // 先記下已存回，這時關掉網頁也不會誤認成還沒存
+    x.hash = await readSheetText(x.gid).then(hashText).catch(() => "");
+    saveSettings();
+    saved.push(x);
+  }
+  if (saved.length) toast(tr("savedTo", { f: tabNames(saved) }));
+  return saved.length === todo.length;
 }
 
+// 選單只是切換看哪個類別，不用重新連線；還沒從試算表載入過（例如用 CSV 歌單）時才載入
 $("sheetTab").onchange = () => {
   const v = $("sheetTab").value;
   if (!v) return;
-  if (settings.sheetDirty && !confirm(tr("sheetDirtyAsk"))) return fillSheetSelect();
-  loadSheetTab(v);
+  settings.sheetTab = v;
+  saveSettings();
+  if (settings.source !== "sheet") return loadSheets();
+  renderList();
 };
 $("btnSheetReload").onclick = () => {
-  const v = settings.source === "sheet" ? settings.sheetTab : $("sheetTab").value;
-  if (!v) return toast(tr("sheetPick"));
-  if (settings.sheetDirty && !confirm(tr("sheetDirtyAsk"))) return;
-  loadSheetTab(v);
+  if (dirtySheets().length && !confirm(tr("sheetDirtyAsk"))) return;
+  loadSheets();
 };
 $("btnSheetSave").onclick = () => {
   if (!songs.length) return alert(tr("listEmpty"));

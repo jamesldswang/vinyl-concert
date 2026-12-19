@@ -186,30 +186,51 @@ main.collapsed .room-img {
 .loading small { display: block; margin-top: 6px; font-size: 13px; color: #c9b48f; }
 .loading span { display: block; margin-top: 6px; font: 14px/1 Georgia, serif; color: #e8dcc4; font-variant-numeric: tabular-nums; }
 
-/* 唱盤上旋轉的標籤 */
+/* 唱盤：唱片溝紋的反光和中間的標籤一起轉 */
+.vinyl { left: 14.85%; top: 42.4%; width: 8.7%; aspect-ratio: 1; transform: translate(-50%, -50%) scaleY(.27); opacity: 0; transition: opacity .8s; mix-blend-mode: screen;
+  clip-path: polygon(0 0, 66% 0, 76% 42%, 100% 60%, 100% 100%, 0 100%); } /* 右上角讓開唱臂 */
+.vinyl-shine {
+  width: 100%; height: 100%; border-radius: 50%;
+  background: conic-gradient(#ffe9c800 0 20deg, #ffe9c870 45deg, #ffe9c800 70deg 130deg, #ffe9c838 150deg, #ffe9c800 170deg 200deg, #ffe9c870 225deg, #ffe9c800 250deg 310deg, #ffe9c838 330deg, #ffe9c800 350deg);
+  -webkit-mask-image: radial-gradient(closest-side, transparent 37%, #000 40% 94%, transparent 98%);
+  mask-image: radial-gradient(closest-side, transparent 37%, #000 40% 94%, transparent 98%);
+}
+.stage.playing .vinyl, .stage.in-intro .vinyl { opacity: 1; }
 .disc { left: 15.27%; top: 41.95%; width: 2.9%; aspect-ratio: 1; transform: translate(-50%, -50%) scaleY(.3); }
 .disc-label {
   width: 100%; height: 100%; border-radius: 50%;
   background:
     radial-gradient(circle, #2a1a10 0 6%, transparent 7%),
     radial-gradient(circle, transparent 0 62%, #00000030 63% 66%, transparent 67%),
-    conic-gradient(#d27b45 0 25deg, #bd582c 25deg 150deg, #f3dcc0 150deg 158deg, #bd582c 158deg 205deg, #ce703c 205deg 235deg, #b45d32 235deg);
+    conic-gradient(#d27b45 0 25deg, #bd582c 25deg 130deg, #f8e6cc 130deg 170deg, #bd582c 170deg 205deg, #ce703c 205deg 290deg, #7d3416 290deg 325deg, #b45d32 325deg);
 }
-.stage.playing .disc-label { animation: spin 1.8s linear infinite; }
-.stage.in-intro .disc-label { animation: spin 7s linear infinite; }
+.stage.playing :is(.disc-label, .vinyl-shine) { animation: spin 1.8s linear infinite; }
+.stage.in-intro :is(.disc-label, .vinyl-shine) { animation: spin 7s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
-/* 真空管：放歌時發亮 */
+/* 真空管：放歌時點亮，外圍帶一圈暖光（t3、t4 是中間兩支小管） */
 .tube {
   width: 3.4%; aspect-ratio: .7; transform: translate(-50%, -50%);
   background: radial-gradient(ellipse, #ffb45acc 0, #ff9a3c44 35%, transparent 68%);
   mix-blend-mode: screen; opacity: .15; transition: opacity 1.5s;
 }
+.tube::after {
+  content: ""; position: absolute; left: 50%; top: 50%; width: 260%; aspect-ratio: 1; transform: translate(-50%, -50%);
+  background: radial-gradient(circle, #ff9a3c70 0, #ff8a2c2e 35%, transparent 68%); opacity: 0; transition: opacity 1.5s;
+}
 .tube.t1 { left: 25.65%; top: 37.6%; }
 .tube.t2 { left: 30.33%; top: 36%; }
-.stage.playing .tube { opacity: .9; animation: tube 2.6s ease-in-out infinite; }
+.tube.t3 { left: 27.32%; top: 39.2%; width: 1.7%; }
+.tube.t4 { left: 28.78%; top: 38.8%; width: 1.7%; }
+.stage.playing .tube {
+  opacity: 1; animation: tube 2.6s ease-in-out infinite;
+  background: radial-gradient(ellipse, #ffd48ae0 0, #ffb45ab0 18%, #ff9a3c60 38%, transparent 69%);
+}
+.stage.playing .tube::after { opacity: .5; }
 .stage.playing .tube.t2 { animation-delay: -1.1s; }
-@keyframes tube { 50% { opacity: .65; } }
+.stage.playing .tube.t3 { animation-delay: -1.8s; }
+.stage.playing .tube.t4 { animation-delay: -.5s; }
+@keyframes tube { 50% { opacity: .82; } }
 
 /* 音箱喇叭：放歌時震動 */
 .woofer {
@@ -280,7 +301,7 @@ main.collapsed .room-img {
 }
 @keyframes spot { 50% { opacity: .45; } }
 
-@media (prefers-reduced-motion: reduce) { .fx, .fx * { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .fx, .fx *, .fx::after { animation: none !important; } }
 
 /* ---------- 控制列：深色木頭台面 ---------- */
 .controls {
@@ -304,7 +325,7 @@ main.collapsed .room-img {
 .toast {
   position: fixed; right: 28px; bottom: 90px; z-index: 9000; padding: 10px 18px; border-radius: 6px;
   background: #2a170bf0; color: #e8dcc4; border: 1px solid #8a6a3a; box-shadow: 0 6px 18px #000a;
-  font-size: 14px; animation: toast 2.6s ease forwards;
+  font-size: 14px; white-space: pre-line; animation: toast 2.6s ease forwards;
 }
 @keyframes toast { 0% { opacity: 0; transform: translateY(8px); } 10%, 80% { opacity: 1; transform: none; } 100% { opacity: 0; } }
 
@@ -379,6 +400,7 @@ dialog {
 dialog::backdrop { background: #1b140dbb; }
 dialog h3 { margin: 0 0 14px; font-family: var(--serif); font-weight: 900; font-size: 22px; letter-spacing: .1em; }
 dialog label { display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: var(--ink-soft); margin-bottom: 10px; }
+dialog label[hidden] { display: none; }
 dialog input, dialog textarea, dialog select { background: #fffaf0; border: 1px solid #b89f7a; border-radius: 4px; padding: 7px 10px; color: var(--ink); }
 dialog input:focus, dialog textarea:focus, dialog select:focus { outline: 2px solid var(--brass); }
 dialog textarea { resize: vertical; line-height: 1.7; font-family: var(--serif); }

@@ -37,26 +37,30 @@ description: 維護「黑膠音樂會」（D:\Personal_Git\vinyl-concert，本�
 
 ## Google 試算表
 
-- 使用者的試算表以線上版為主（每個分頁一份歌單，名稱如「星期一_民歌」；第 1–7 列是標題與統計公式，第 8 列表頭，多「分類」「序號」「Favorite」欄；「播放」欄只用 On／Off；Favorite 評 L 的歌仍照常播放，另一個 AI 會隔天替換曲目）。同資料夾的 `民歌及演唱者.xlsx` 只是副本，不讀寫它。
+- 使用者的試算表以線上版為主（每個分頁一個類別，名稱如「民歌」「古典音樂」，會增加，不要寫死；第 1–7 列是標題與統計公式，第 8 列表頭，多「分類」「序號」「Favorite」欄；「播放」欄只用 On／Off；Favorite 評 L 的歌仍照常播放，另一個 AI 會隔天替換曲目）。同資料夾的 `民歌及演唱者.xlsx` 只是副本，不讀寫它。
 - 喜好度是歌曲欄位 `fav`（"H"／"M"／"L"／""，`parseFav()` 正規化），表頭認「Favorite」「喜好度」等（`HEADER_ALIASES.fav`）。`settings.favFilter` 是門檻：選 M 播 H、M；未評的只在全部時播。篩選統一走 `matchFilter`（語言＋喜好度），`inPool`、`visibleSongs`、計數都用它。兩個篩選選單在搜尋列下面的 `.list-filters`。
 - Apps Script 密碼依使用者要求不顯示、不存設定：`server.js` 的 `SCRIPT_KEY_TC` 存每個字元的 8 位元二補數（256 − 字元碼），`scriptKey()` 轉回；設定視窗只有網址欄。要和試算表裡 Apps Script 的 `KEY` 一致。
 - 沒設定 Gemini API 金鑰時「新增歌曲」會擋下（`btnAdd` 先查 `/api/config` 的 `hasKey`），其他功能不受影響。
 - `cloudflare-worker/worker.js`：Cloudflare Worker，Secret `SCRIPT_URL` 存真正的 Apps Script 網址，只收 POST 的 tabs／read／write，原樣轉給 Apps Script（含 key）並回傳；變數 `READ_ONLY=1` 擋寫入。`config.json` 的 `scriptUrl` 填 Worker 網址（直接填 Apps Script 網址也行，送出的資料一樣）。
 - 伺服器：有 `scriptUrl` 就全部走 Apps Script（POST 會先轉址，fetch 改用 GET 取結果）；沒有就公開唯讀（`htmlview` 頁面解析分頁名稱、`export?format=csv&gid=` 讀資料）。
 - 前端 `parseSongs(rows)` 是 CSV 匯入與試算表共用的解析：找含「歌名」的那列當表頭；未知欄位存 `s.extra`。`buildSheetRows()` 依 `settings.sheetHeader` 排列寫回，序號重編，新歌的「分類」用該分頁最常見的值。
-- `settings.source === "sheet"` 時存檔（`saveOut()`）寫回試算表，否則存資料夾 CSV。`saveSongs()` 會設 `sheetDirty`；有未存回的變更時開網頁不自動重新載入（若試算表已被改過就提醒按 ⟳）。載入時記 `settings.sheetHash`（分頁 CSV 的雜湊），存回前重讀比對，不同就先 confirm，避免蓋掉另一個 AI 換的曲子；存回後重讀更新雜湊。重新載入時同一首歌（videoId＋歌名）沿用原本的 id，隨機播放紀錄不會不見。
+- `loadSheets()` 每次重讀分頁清單並載入所有分頁，合併成一份 `songs`，每首歌的 `s.tab` 是分頁 gid；`settings.sheets` 記每個分頁的 `{gid, name, header, hash, sig}`。`settings.sheetTab`（"all" 或 gid）只是篩選（`matchTab`，也決定播放範圍）。沒有「歌名」表頭的分頁略過；讀取失敗的分頁沿用上次的歌。
+- `settings.source === "sheet"` 時存檔（`saveOut()`）寫回試算表，否則存資料夾 CSV。`dirtySheets()` 比對 `sig`（載入時 `buildSheetRows(sheet)` 的雜湊）找出本機改過的分頁，只寫回這些；開網頁時改過的分頁保留、其他照常更新。`hash` 是分頁 CSV 的雜湊，存回前重讀比對，不同就先 confirm，避免蓋掉另一個 AI 換的曲子。重新載入時同一首歌沿用原本的 id，隨機播放紀錄不會不見。
 
 ## 播放注意事項
 
 - 隨機播放用 `pickShuffle()`：`played`（localStorage `vinyl.played`，這一輪播過的歌）全部播完才重置；新一輪先避開 `history` 最後約半份清單的歌。`history` 是這次開網頁的播放順序，「上一首」在隨機模式照它往回走（`playSong(id, {back:true})`）。
 
 - 簡介念完後由程式自動 `loadVideoById`，瀏覽器可能擋下自動播放（影片狀態停在 -1 未開始，畫面卻寫「播放中」）。`watchAutoplay()` 在 6 秒後檢查，沒在播就切成暫停、提示「瀏覽器擋下自動播放，請按 ▶ 開始」並讓 ▶ 閃爍；按 ▶ 會 `unMute()` + `playVideo()`。
+- 預先載入：`startIntro()` 呼叫 `preloadVideo()`，靜音 `loadVideoById`，收到 PLAYING 就暫停並回到 0 秒；`preload` 有值時播放器的狀態通知、錯誤都不影響畫面。`startVideo()` 用 `takePreload()` 恢復聲音，同一支就直接 `playVideo()`。剛開聲音 3 秒內自己停下來視為被瀏覽器擋下（`showBlocked()`）。
+- 每秒核對 `phase` 與播放器實際狀態（`outOfSync`）：影片在播、畫面卻是暫停／idle，連續兩次就改回 playing，避免漏掉狀態通知時動畫整首不動。
 - 影片 20 秒還在緩衝：`watchAutoplay` 的 `slowVideoTimer` 呼叫 `startVideo(retry + 1)` 自動重新載入，最多 `VIDEO_RETRIES`（2）次，之後才停下請使用者按 ▶。
 - 測試播放可用 Chrome DevTools Protocol（無頭 Chrome `--remote-debugging-port`），讀 `phase`、`player.getPlayerState()`、`player.getCurrentTime()`；加 `--autoplay-policy=document-user-activation-required` 並用程式呼叫 `playSong()` 可重現被擋的情況。
 
 ## 動態效果與載入條
 
 - 舞廳燈球（`settings.disco`、勾選框 `#optDisco`）：鏡面球用 canvas 畫（`discoBall`，約 30 fps，只在勾選時跑），彩色光點是 `#discoSpin` 裡 JS 產生的 `<i>`，用 CSS 旋轉；大小以 `--W`（客廳圖寬）計算。
+- 唱片旋轉：`.vinyl`（溝紋反光，clip-path 讓開唱臂）＋`.disc`（標籤）。真空管 `.tube.t1–t4`，`::after` 是外圍暖光。這些只在 `.stage.playing` 時動（唱片在簡介時慢轉）；系統關閉動畫（prefers-reduced-motion）時全部停止。
 - 喇叭震動 `.woofer`（左）與 `.woofer.w2`（右，用 clip-path 裁掉被沙發擋住的部分）；冒煙 `.steam.s1–s3`（s3 是茶壺嘴；s4 隨前面那杯一起拿掉）。
 - 載入條 `showLoading(預估秒數, 說明)`／`hideLoading()`：語音與影片都沒有真正進度，百分比往 99% 慢慢爬並顯示已等秒數。語音 90 秒逾時改用瀏覽器語音（背景繼續產生），影片 20 秒沒開始就收起並請使用者按 ▶。
 
