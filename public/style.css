@@ -325,6 +325,12 @@ main.collapsed .room-img {
 }
 .controls button { background: linear-gradient(#d9b67a, #a9824a); border-color: #6b4c22; color: #2c1d0f; }
 .controls button:hover { background: linear-gradient(#e6c58a, #b98f52); }
+/* 跳過簡介：關的時候暗、開的時候亮，前面加勾 */
+.controls #btnSkip:not(.on) { background: #2a1a10; color: #e8dcc4; border-color: #8a6a3c; }
+.controls #btnSkip:not(.on):hover { background: #402818; }
+.controls #btnSkip.on { background: linear-gradient(#ffdf8e, #e0a63c); color: #2c1d0f; border-color: #fff0bf; box-shadow: 0 0 12px #ffcf6a99; font-weight: 700; }
+.controls #btnSkip::before { content: "○ "; }
+.controls #btnSkip.on::before { content: "✓ "; }
 .controls button.big { font-size: 20px; width: 50px; height: 50px; border-radius: 50%; padding: 0; box-shadow: 0 4px 10px #0008; }
 .controls button.big.nudge { animation: nudge 1.2s ease-in-out infinite; }
 @keyframes nudge { 50% { box-shadow: 0 0 0 6px #e6c58a66, 0 4px 10px #0008; } }

@@ -28,7 +28,7 @@ description: 維護「黑膠音樂會」（D:\Personal_Git\vinyl-concert，本�
 ## 資料與設定
 
 - 歌單和使用者設定存在瀏覽器 localStorage：`vinyl.songs`、`vinyl.settings`。新增設定項目時，要在 `app.js` 的 `settings` 預設值裡補上，舊資料才不會缺欄位。
-- 播放列的勾選項用 `bindCheck(元素id, 設定key)` 綁定；亮度用 `settings.bright`（30–100），以 `#dimmer` 黑色遮罩的透明度實作，不用 CSS filter（filter 會影響 fixed 定位與 YouTube iframe）。
+- 播放列的勾選項用 `bindCheck(元素id, 設定key)` 綁定；「跳過簡介」按鈕是 `settings.intro` 的相反，走 `setSkip()`，和 `#optIntro` 同步；亮度用 `settings.bright`（30–100），以 `#dimmer` 黑色遮罩的透明度實作，不用 CSS filter（filter 會影響 fixed 定位與 YouTube iframe）。
 
 ## 歌單資料夾
 
@@ -84,7 +84,7 @@ description: 維護「黑膠音樂會」（D:\Personal_Git\vinyl-concert，本�
 ## 多語言
 
 - 介面文字一律用 `tr("key", {參數})` 取，新增字串要在 `i18n.js` 的 `T` 補齊三種語言；HTML 用 `data-i18n`（文字）、`data-i18n-html`、`data-i18n-title`、`data-i18n-ph`（placeholder）、`data-i18n-label`（簡介框標題，CSS 用 `attr(data-label)`）。`applyI18n()` 重套全部文字並重建下拉選單。
-- 設定：`settings.uiLang`（介面）、`settings.introLang`（"ui" 跟介面、"song" 跟歌曲分類、或指定代碼）、`settings.langFilter`（今晚曲目篩選，"" 全部、"none" 未分類）。
+- 設定：`settings.uiLang`（介面）、`settings.introLang`（"ui" 跟介面、"song" 跟歌曲分類、或指定代碼；英文介面一律英文，不看這個設定）、`settings.langFilter`（今晚曲目篩選，"" 全部、"none" 未分類）。
 - 介面語言有兩個選單：畫面左上角 `#uiLangQuick` 和設定裡的 `#setUiLang`，都走 `setUiLang()`，由 `applyI18n()` 同步。
 - 英文專用欄位 `backgroundEn`／`introEn`（試算表 N、O 欄「背景（英文）」「簡介稿（英文）」）：`introScript()` 在 lang 為 en 時優先用，`showInfo()` 在英文介面顯示英文背景。
 - 舊版代碼 zh-TW／zh-CN／yue 在載入時（`OLD_ZH`）自動轉成 zh；中文歌的簡介語言跟介面（簡中介面用簡中，其他用繁中）。
@@ -95,7 +95,7 @@ description: 維護「黑膠音樂會」（D:\Personal_Git\vinyl-concert，本�
 ## 語音朗讀注意事項
 
 - 新版語音模型（3.8 起）把 `text` 當逐字稿照念，風格要放 `parts[].speech_metadata.style`（`styleOf()`）；不要把指示串進稿子，會被念出來（2026-12-19 實際聽快取證實）。只有 2.x、3.0、3.1 模型（`inlineStyle()`）才用舊的串接格式 `TTS_STYLES`。
-- Gemini 語音免費額度（gemini-2.5-flash-tts 每天約 10 次）用完時回 429 quota：伺服器記在 `ttsQuotaUntil`，期間不再呼叫 Gemini（快取照用），`/api/tts` 回 `{quota:true, retrySec}`；前端顯示 `ttsQuota` 短訊息並改用瀏覽器語音。
+- Gemini 語音免費額度（gemini-2.5-flash-tts 每天約 10 次）用完時回 429 quota：伺服器依模型分開記在 `ttsQuotaUntil`（Map），期間不再呼叫那個模型，全部都不能用才回報（快取照用），`/api/tts` 回 `{quota:true, retrySec}`；前端顯示 `ttsQuota` 短訊息並改用瀏覽器語音。
 - 快取檔名是 `v2`＋聲音＋風格＋稿子的 SHA-1，改風格或聲音就會重新產生（花額度）。舊格式的快取可能夾著英文指示，只在額度用完或連不上時當備用。
 - 模型依序嘗試 `config.ttsModel`（預設 `gemini-3.8-flash-tts`）→ `gemini-3.8-flash-lite-tts` → `gemini-2.5-flash-preview-tts`，每個模型的免費額度分開算。
 

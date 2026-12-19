@@ -186,7 +186,7 @@ const COMMANDS = [
   C("pause", "vgPlay", ["暫停", "暫停播放", "停止", "停止播放", "音樂停"], ["pause", "stop", "stop playing", "stop the music"], () => (phase === "playing" || phase === "intro" ? press("btnPlay") : true)),
   C("next", "vgPlay", ["下一首", "下一曲", "下一首歌", "換一首", "換歌", "跳過這首", "下1首"], ["next", "next song", "next track", "skip song"], () => press("btnNext")),
   C("prev", "vgPlay", ["上一首", "上一曲", "上一首歌", "前一首", "上1首"], ["previous", "previous song", "previous track", "last song"], () => press("btnPrev")),
-  C("skip", "vgPlay", ["跳過簡介", "跳過介紹", "略過簡介", "略過介紹", "直接播放", "直接播歌"], ["skip intro", "skip the intro", "skip introduction"], () => press("btnSkip")),
+  C("skip", "vgPlay", ["跳過簡介", "跳過介紹", "略過簡介", "略過介紹", "直接播放", "直接播歌"], ["skip intro", "skip the intro", "skip introduction"], () => { setSkip(true); return true; }),
   C("restart", "vgPlay", ["從頭播放", "從頭播", "重頭播放", "從頭開始", "重新播放", "重播"], ["restart", "from the beginning", "play again", "start over"], () => { if (!inSong()) return false; player.seekTo(0, true); player.playVideo(); hourglass.fresh = true; return true; }),
   C("vol+", "vgPlay", ["大聲一點", "大聲", "大聲點", "音量大一點", "音量調高", "調高音量", "音量增加"], ["louder", "volume up", "turn it up"], () => setVol(curVol() + 15)),
   C("vol-", "vgPlay", ["小聲一點", "小聲", "小聲點", "音量小一點", "音量調低", "調低音量", "音量減少"], ["quieter", "volume down", "softer", "turn it down"], () => setVol(curVol() - 15)),

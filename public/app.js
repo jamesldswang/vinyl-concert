@@ -121,7 +121,9 @@ for (const s of songs) for (const k of Object.keys(s.extra ?? {})) {
 localStorage.setItem("vinyl.songs", JSON.stringify(songs));
 
 // 這首歌的簡介用哪個語言：跟介面、跟歌曲的語言分類，或指定一種
+// 英文介面一律用英文（使用者要求），「簡介語言」只在中文介面有作用
 function introLangFor(s) {
+  if (settings.uiLang === "en") return "en";
   const v = settings.introLang;
   if (v === "song") {
     const l = s?.lang;
@@ -568,7 +570,6 @@ function setPhase(p) {
   $("btnPlay").textContent = p === "playing" || p === "intro" ? "⏸" : "▶";
   $("stage").classList.toggle("playing", p === "playing");
   $("stage").classList.toggle("in-intro", p === "intro");
-  $("btnSkip").disabled = !(p === "intro" || p === "introPaused");
   if (p === "idle") hideLoading(true);
 }
 
@@ -866,13 +867,25 @@ $("btnPlay").onclick = () => {
 };
 $("btnNext").onclick = () => { const id = nextId(1) ?? firstOn(); if (id) playSong(id); };
 $("btnPrev").onclick = () => { const id = nextId(-1); if (id) playSong(id, { back: settings.loop === "shuffle" }); };
-$("btnSkip").onclick = () => { stopIntro(); startVideo(); };
+// 跳過簡介是開關，和「播放前簡介」勾選框相反、互相同步：亮著就每首都跳過；正在念簡介時打開，馬上開始播歌；
+// 正在播歌時關掉，馬上念這首的簡介，念完再從頭播（等下一首才念的話，看起來像解說不見了）
+const showSkip = () => { $("btnSkip").classList.toggle("on", !settings.intro); $("btnSkip").setAttribute("aria-pressed", !settings.intro); };
+function setSkip(on) {
+  settings.intro = !on; saveSettings();
+  $("optIntro").checked = !on;
+  showSkip();
+  toast(tr(on ? "skipOn" : "skipOff"));
+  if (on && (phase === "intro" || phase === "introPaused")) { stopIntro(); startVideo(); }
+  else if (!on && current() && (phase === "playing" || phase === "paused")) playSong(currentId);
+}
+$("btnSkip").onclick = () => setSkip(settings.intro);
 
 // ---------- 選項 ----------
 const bindCheck = (el, key, after) => { $(el).checked = settings[key]; $(el).onchange = () => { settings[key] = $(el).checked; saveSettings(); after?.(); }; };
 $("loopMode").value = settings.loop;
 $("loopMode").onchange = () => { settings.loop = $("loopMode").value; saveSettings(); };
-bindCheck("optIntro", "intro");
+bindCheck("optIntro", "intro", () => setSkip(!settings.intro));
+showSkip();
 bindCheck("optSpeak", "speak");
 bindCheck("optVideo", "video", () => $("videoWrap").classList.toggle("show", settings.video));
 $("videoWrap").classList.toggle("show", settings.video);

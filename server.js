@@ -118,8 +118,9 @@ function pcmToWav(pcm, rate = 24000, channels = 1) {
   return Buffer.concat([h, pcm]);
 }
 
-// Gemini 語音的免費額度（每天次數）用完時，記住恢復時間；在那之前不再呼叫，直接回報，前端改用瀏覽器語音
-let ttsQuotaUntil = 0;
+// Gemini 語音的額度（每天或每分鐘次數）用完時，記住恢復時間，在那之前不再呼叫那個模型。
+// 每個模型分開記：主模型今天用完、備援只是每分鐘限流時，備援很快就能再用。全部都不能用才回報，前端改用瀏覽器語音
+const ttsQuotaUntil = new Map();
 class QuotaError extends Error { constructor(retrySec) { super("quota"); this.retrySec = retrySec; } }
 function retrySeconds(d) {
   const delay = d.error?.details?.find((x) => x.retryDelay)?.retryDelay;   // 例如 "12692s"
@@ -142,10 +143,11 @@ async function synthesizeNew(text, voice, lang) {
   if (!key) throw new Error("尚未設定 Gemini API 金鑰");
   const file = path.join(TTS_CACHE, crypto.createHash("sha1").update(`v2\n${voice}\n${styleOf(ACCENTS[lang])}\n${text}`).digest("hex") + ".wav");
   if (fs.existsSync(file)) return fs.readFileSync(file);
-  if (Date.now() < ttsQuotaUntil) throw new QuotaError(Math.ceil((ttsQuotaUntil - Date.now()) / 1000));
 
-  let lastErr = "", quotaSec = 0;
+  let lastErr = "";
+  const quotaLeft = (model) => (ttsQuotaUntil.get(model) ?? 0) - Date.now();
   for (const model of ttsModels()) {
+    if (quotaLeft(model) > 0) continue;
     let r;
     try {
       r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
@@ -165,7 +167,7 @@ async function synthesizeNew(text, voice, lang) {
     const data = d.candidates?.[0]?.content?.parts?.find((p) => p.inlineData)?.inlineData;
     if (!r.ok || !data) {
       lastErr = d.error?.message || `${model} 沒有回傳語音`;
-      if (r.status === 429 && /quota/i.test(lastErr)) quotaSec = Math.max(quotaSec, retrySeconds(d));
+      if (r.status === 429 && /quota/i.test(lastErr)) ttsQuotaUntil.set(model, Date.now() + retrySeconds(d) * 1000);
       continue;
     }
     let audio = Buffer.from(data.data, "base64");
@@ -174,7 +176,8 @@ async function synthesizeNew(text, voice, lang) {
     fs.writeFileSync(file, audio);
     return audio;
   }
-  if (quotaSec) { ttsQuotaUntil = Date.now() + quotaSec * 1000; throw new QuotaError(quotaSec); }
+  const waits = ttsModels().map(quotaLeft).filter((ms) => ms > 0);
+  if (waits.length) throw new QuotaError(Math.ceil(Math.min(...waits) / 1000));   // 最快恢復的那個
   throw new Error(`語音合成失敗：${lastErr}`);
 }
 
