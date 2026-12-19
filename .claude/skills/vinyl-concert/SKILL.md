@@ -53,7 +53,7 @@ description: 維護「黑膠音樂會」（D:\Personal_Git\vinyl-concert，本�
 - 隨機播放用 `pickShuffle()`：`played`（localStorage `vinyl.played`，這一輪播過的歌）全部播完才重置；新一輪先避開 `history` 最後約半份清單的歌。`history` 是這次開網頁的播放順序，「上一首」在隨機模式照它往回走（`playSong(id, {back:true})`）。
 
 - 簡介念完後由程式自動 `loadVideoById`，瀏覽器可能擋下自動播放（影片狀態停在 -1 未開始，畫面卻寫「播放中」）。`watchAutoplay()` 在 6 秒後檢查，沒在播就切成暫停、提示「瀏覽器擋下自動播放，請按 ▶ 開始」並讓 ▶ 閃爍；按 ▶ 會 `unMute()` + `playVideo()`。
-- 預先載入：`startIntro()` 呼叫 `preloadVideo()`，靜音 `loadVideoById`，收到 PLAYING 就暫停並回到 0 秒；`preload` 有值時播放器的狀態通知、錯誤都不影響畫面。`startVideo()` 用 `takePreload()` 恢復聲音，同一支就直接 `playVideo()`。剛開聲音 3 秒內自己停下來視為被瀏覽器擋下（`showBlocked()`）。
+- 預先載入：`startIntro()` 呼叫 `preloadVideo()`，靜音 `loadVideoById`，收到 PLAYING 就暫停並回到 0 秒；`preload` 有值時播放器的狀態通知、錯誤都不影響畫面。`startVideo()` 用 `takePreload()` 恢復聲音，同一支就直接 `playVideo()`；已經 `ready` 的不顯示載入條，1.2 秒還沒開始播才補上（`loadBarTimer`）。剛開聲音 3 秒內自己停下來視為被瀏覽器擋下（`showBlocked()`）。
 - 每秒核對 `phase` 與播放器實際狀態（`outOfSync`）：影片在播、畫面卻是暫停／idle，連續兩次就改回 playing，避免漏掉狀態通知時動畫整首不動。
 - 影片 20 秒還在緩衝：`watchAutoplay` 的 `slowVideoTimer` 呼叫 `startVideo(retry + 1)` 自動重新載入，最多 `VIDEO_RETRIES`（2）次，之後才停下請使用者按 ▶。
 - 測試播放可用 Chrome DevTools Protocol（無頭 Chrome `--remote-debugging-port`），讀 `phase`、`player.getPlayerState()`、`player.getCurrentTime()`；加 `--autoplay-policy=document-user-activation-required` 並用程式呼叫 `playSong()` 可重現被擋的情況。

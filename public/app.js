@@ -584,7 +584,7 @@ function startIntro(s) {
       onProgress: (remain, frac) => (hideLoading(), setIntroStatus(note + tr("readingLeft", { n: Math.max(1, Math.ceil(remain)) }), 1 - frac)),
       onEnd: () => {
         setIntroStatus(tr("startingSoon"), 0);
-        introEndTimer = setTimeout(() => { stopIntro(); startVideo(); }, 1500);
+        introEndTimer = setTimeout(() => { stopIntro(); startVideo(); }, 300);
       },
     });
   } else {
@@ -623,10 +623,15 @@ const VIDEO_RETRIES = 2;   // 影片 20 秒還沒開始播：自動重新載入�
 function startVideo(retry = 0) {
   const s = current();
   const vid = videoId(s?.youtube);
+  const ready = !!preload?.ready && !retry;   // 簡介時已經載入好
   const loaded = takePreload(vid) && !retry;
   if (!vid) { $("phase").textContent = tr("noLink"); return; }
   setPhase("playing");
-  showLoading(4, retry ? tr("videoRetry", { n: retry, max: VIDEO_RETRIES }) : tr("loadVideo"));
+  const bar = () => showLoading(4, retry ? tr("videoRetry", { n: retry, max: VIDEO_RETRIES }) : tr("loadVideo"));
+  clearTimeout(loadBarTimer);
+  // 已經載入好的歌幾乎馬上就播，不用載入條；1.2 秒還沒開始才顯示（slowVideoTimer 也靠它判斷要不要重新載入）
+  if (loaded && ready) loadBarTimer = setTimeout(() => { if (phase === "playing" && currentId === s.id && !preload && player.getPlayerState?.() !== YT.PlayerState.PLAYING) bar(); }, 1200);
+  else bar();
   if (loaded) player.playVideo();
   else if (playerReady) { if (retry) player.stopVideo(); player.loadVideoById(vid); } else pendingVideo = vid;
   if (!retry) prefetchNext();
@@ -635,7 +640,7 @@ function startVideo(retry = 0) {
 
 // 簡介念完後是程式自動開始播歌，瀏覽器有時會擋下（畫面寫播放中，影片卻沒動）。
 // 6 秒後檢查一次：沒在播就明確提示，按 ▶ 即可開始（按鍵是使用者操作，瀏覽器會放行）
-let autoplayTimer = null, slowVideoTimer = null;
+let autoplayTimer = null, slowVideoTimer = null, loadBarTimer = null;
 function showBlocked() {
   setPhase("paused");
   $("phase").textContent = tr("autoplayBlocked");
