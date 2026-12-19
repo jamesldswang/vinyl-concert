@@ -5,6 +5,8 @@
 
 ## [未發佈]
 
+## [1.11.0] - 2026-12-19
+
 ### 新功能
 - 音控：播放列勾選「🎤 音控」後，用麥克風控制播放、點歌、循環、簡介、影片、燈球、亮度、今晚曲目、類別與篩選、載入與存檔、設定視窗等功能，中英文說法都可以；旁邊的「?」或說「音控說明」列出全部指令（需要 Chrome 或 Edge，並連上網路）
 - 音控說「Reset」「F5」「重新整理」會重新整理網頁
@@ -181,7 +183,8 @@
 ### 新功能
 - 第一版：歌單、播放前簡介、循環、CSV 匯入匯出、AI 產生簡介
 
-[未發佈]: https://github.com/jamesldswang/vinyl-concert/compare/v1.10.2...HEAD
+[未發佈]: https://github.com/jamesldswang/vinyl-concert/compare/v1.11.0...HEAD
+[1.11.0]: https://github.com/jamesldswang/vinyl-concert/compare/v1.10.2...v1.11.0
 [1.10.2]: https://github.com/jamesldswang/vinyl-concert/compare/v1.10.1...v1.10.2
 [1.10.1]: https://github.com/jamesldswang/vinyl-concert/compare/v1.10.0...v1.10.1
 [1.10.0]: https://github.com/jamesldswang/vinyl-concert/compare/v1.9.1...v1.10.0
