@@ -5,6 +5,8 @@
 
 ## [未發佈]
 
+## [1.11.2] - 2026-12-20
+
 ### 變更
 - 英文介面的類別（試算表分頁）改顯示英文名稱，例如「口琴」顯示 Harmonica；簡中介面顯示簡體；音控也能用英文類別名稱切換。試算表的分頁名稱不變，沒有對照的新分頁照原名顯示
 
@@ -195,7 +197,8 @@
 ### 新功能
 - 第一版：歌單、播放前簡介、循環、CSV 匯入匯出、AI 產生簡介
 
-[未發佈]: https://github.com/jamesldswang/vinyl-concert/compare/v1.11.1...HEAD
+[未發佈]: https://github.com/jamesldswang/vinyl-concert/compare/v1.11.2...HEAD
+[1.11.2]: https://github.com/jamesldswang/vinyl-concert/compare/v1.11.1...v1.11.2
 [1.11.1]: https://github.com/jamesldswang/vinyl-concert/compare/v1.11.0...v1.11.1
 [1.11.0]: https://github.com/jamesldswang/vinyl-concert/compare/v1.10.2...v1.11.0
 [1.10.2]: https://github.com/jamesldswang/vinyl-concert/compare/v1.10.1...v1.10.2
