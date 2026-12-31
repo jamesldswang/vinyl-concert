@@ -175,6 +175,8 @@ function nextBrowserVoice() {
   return { text: v.text };
 }
 const rate = (d) => () => { const v = Math.min(1.4, Math.max(0.6, Math.round((settings.rate + d) * 100) / 100)); setOption("setRate", "rate", v); return { text: `×${v}` }; };
+$("btnSettings").addEventListener("click", () => cloud.show());
+for (const id of ["setUiLang", "uiLangQuick"]) $(id).addEventListener("change", () => cloud.show());
 const uiLang = (v) => () => { const r = choose("uiLangQuick", v); $("setUiLang").value = v; restart(); return r; };
 
 // ---------- 類別清單 ----------
@@ -555,13 +557,14 @@ function openSynonyms() {
     const el = Object.assign(document.createElement("div"), { className: "syn-row" });
     const area = (key) => { const t = document.createElement("textarea"); t.value = c[key].join("、"); t.setAttribute("aria-label", `${nameOf(c)} ${key}`); t.oninput = checkSynonyms; return t; };
     const r = { c, el, zh: area("zh"), en: area("en"), warn: document.createElement("small") };
+    r.zh0 = splitWords(r.zh.value); r.en0 = splitWords(r.en.value);
     const back = Object.assign(document.createElement("button"), { type: "button", textContent: tr("synRow") });
     back.onclick = () => { fillSyn(r); checkSynonyms(); };
     el.append(Object.assign(document.createElement("b"), { textContent: nameOf(c) }), r.zh, r.en, back, r.warn);
     return r;
   });
   $("synRows").replaceChildren(...synRows.map((r) => r.el));
-  checkSynonyms(); filterSynonyms();
+  checkSynonyms(); filterSynonyms(); cloud.show();
   $("dlgSyn").returnValue = "";
   $("dlgSyn").showModal();
 }
@@ -588,20 +591,117 @@ $("synSearch").onkeydown = (e) => { if (e.key === "Enter") e.preventDefault(); }
 $("synReset").onclick = async () => { if (await ask(tr("synResetAsk"))) { synRows.forEach(fillSyn); checkSynonyms(); } };
 onClosed($("dlgSyn"), () => {
   if ($("dlgSyn").returnValue !== "save") return;
-  // 這次沒列出來的類別（試算表還沒載入）保留原本改過的說法
-  const listed = new Set(synRows.map((r) => r.c.id));
-  const mine = Object.fromEntries(Object.entries(mySyn).filter(([id]) => id.startsWith("tab:") && !listed.has(id)));
+  // 只動這次真的改過的；其他的照目前存的（視窗開著時可能剛從別台電腦同步進來，沒列出來的類別也在裡面）
+  const mine = load("vinyl.synonyms", {});
   for (const r of synRows) {
-    const zh = splitWords(r.zh.value), en = splitWords(r.en.value);
-    if (!sameWords(zh, r.c.def0.zh) || !sameWords(en, r.c.def0.en)) mine[r.c.id] = { zh, en };
+    const zh = splitWords(r.zh.value), en = splitWords(r.en.value), was = mine[r.c.id];
+    if (sameWords(zh, r.zh0) && sameWords(en, r.en0)) continue;
+    const t = Math.max(Date.now(), (was?.t ?? 0) + 1);   // 改動時間：同步時以後改的為準
+    mine[r.c.id] = sameWords(zh, r.c.def0.zh) && sameWords(en, r.c.def0.en) ? { t } : { zh, en, t };   // 只有 t：還原成預設
   }
   localStorage.setItem("vinyl.synonyms", JSON.stringify(mine));
   buildAliases();
   toast(tr("synSaved"));
+  cloud.sync();
 });
 $("btnSynonyms").onclick = $("btnSynonyms2").onclick = openSynonyms;
 buildAliases();
 addEventListener("storage", (e) => { if (e.key === "vinyl.synonyms") buildAliases(); });   // 別的分頁改了也跟著換
+
+// ---------- Google 帳號：同義字同步 ----------
+// 登入、存取雲端硬碟都在伺服器（google.js），網頁只拿得到 email。本機存一份，沒網路照樣能用；
+// 開網頁、存檔、回到這個視窗、每 5 分鐘各同步一次
+const cloud = (() => {
+  const OWNER = "vinyl.synOwner", KEY = "vinyl.synonyms";
+  let st = { configured: false, signedIn: false, email: "", error: "" }, busy = null, again = false, waiting = 0, note = "", lastTry = 0, lastOk = 0;
+  const call = async (name, body = {}) => {
+    const r = await fetch("/api/google/" + name, { method: "POST", headers: { "Content-Type": "application/json", "X-Vinyl": "1" }, body: JSON.stringify(body) });
+    return r.json();
+  };
+  const errText = (e) => tr(T["gErr_" + e] ? "gErr_" + e : "gErr_offline");
+  function show() {
+    const a = st.email;
+    const text = st.signedIn ? (busy ? tr("gSyncing", { a }) : note ? tr("gFail", { a, e: errText(note) }) : lastOk ? tr("gSynced", { a, t: new Date(lastOk).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) }) : tr("gSignedIn", { a }))
+      : waiting ? tr("gWaiting") : (note || st.error) ? `⚠ ${errText(note || st.error)}` : tr(st.configured ? "gReady" : "gNeedClient");
+    $("gStatus").textContent = text;
+    $("synCloud").textContent = st.signedIn || st.error ? text : tr("gReady");
+    $("btnGLogin").hidden = st.signedIn || !st.configured;
+    $("btnGSync").hidden = $("btnGLogout").hidden = !st.signedIn;
+    $("btnGClient").hidden = st.signedIn;
+  }
+  function apply(d) {
+    let mine = load(KEY, {});
+    const owner = localStorage.getItem(OWNER) || "";
+    if (d.switched) {   // 換了帳號：原本那份收起來，下次登入原帳號再拿出來
+      localStorage.setItem(KEY + "@" + owner, JSON.stringify(mine));
+      mine = load(KEY + "@" + d.email, {});
+      again = true;
+    }
+    for (const [id, v] of Object.entries(d.items)) if (!((mine[id]?.t ?? 0) > v.t)) mine[id] = v;   // 同步途中剛改的留著
+    localStorage.setItem(OWNER, d.email);
+    localStorage.setItem(KEY, JSON.stringify(mine));
+    buildAliases();
+  }
+  function sync() {
+    if (!st.signedIn) return Promise.resolve();
+    if (busy) { again = true; return busy; }
+    lastTry = Date.now();
+    busy = (async () => {
+      do {
+        again = false;
+        const d = await call("sync", { items: load(KEY, {}), owner: localStorage.getItem(OWNER) || "" }).catch(() => ({ error: "offline" }));
+        note = d.error || "";
+        if (d.error) { if (["expired", "signedOut"].includes(d.error)) st = await call("status").catch(() => st); break; }
+        apply(d); lastOk = Date.now();
+      } while (again);
+    })().finally(() => { busy = null; show(); });
+    show();
+    return busy;
+  }
+  async function refresh() {
+    const was = st.signedIn;
+    st = await call("status").catch(() => st);
+    if (st.signedIn && waiting) { clearInterval(waiting); waiting = 0; }
+    show();
+    if (st.signedIn && (!was || Date.now() - lastTry > 60000)) await sync();
+  }
+  $("btnGLogin").onclick = async () => {
+    const w = window.open("", "_blank");   // 要在按下的當下就開，晚了會被瀏覽器擋
+    const d = await call("login").catch(() => ({ error: "offline" }));
+    if (d.error || !w) { w?.close(); note = d.error || "tokenFail"; return show(); }
+    w.opener = null;
+    w.location.href = d.url;
+    note = ""; st.error = "";
+    clearInterval(waiting);
+    const until = Date.now() + 10 * 60e3;
+    waiting = setInterval(async () => { await refresh(); if (waiting && (st.error || Date.now() > until)) { clearInterval(waiting); waiting = 0; show(); } }, 2000);
+    show();
+  };
+  $("btnGSync").onclick = sync;
+  $("btnGLogout").onclick = async () => {
+    if (!(await ask(tr("gLogoutAsk")))) return;
+    st = await call("logout").catch(() => st);
+    note = ""; lastOk = 0;
+    show();
+  };
+  $("btnGClient").onclick = () => $("fileGClient").click();
+  $("fileGClient").onchange = async () => {
+    const f = $("fileGClient").files[0];
+    $("fileGClient").value = "";
+    if (!f) return;
+    let json = null;
+    try { json = JSON.parse(await f.text()); } catch {}
+    const d = await call("client", json ?? {}).catch(() => ({ error: "offline" }));
+    note = d.error || "";
+    if (!d.error) st = d;
+    show();
+  };
+  addEventListener("focus", refresh);
+  addEventListener("online", sync);
+  setInterval(() => { if (!document.hidden) refresh(); }, 5 * 60e3);
+  refresh();
+  return { sync, show };
+})();
 
 // ---------- 關機、關閉程式 ----------
 // 先問，要說「確定關機」「確定關閉」（只說「確定」不算，免得聽錯）或按確定才執行；關機還有 60 秒倒數可以取消

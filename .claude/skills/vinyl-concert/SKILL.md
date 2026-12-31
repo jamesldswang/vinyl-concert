@@ -12,6 +12,7 @@ description: 維護「黑膠音樂會」（D:\Personal_Git\vinyl-concert，本�
 | 檔案 | 內容 |
 |------|------|
 | `server.js` | Node 內建 http 伺服器（不用 Express），埠 5178，只聽 127.0.0.1。路由：`/api/intro`（Gemini 產生簡介，結構化輸出）、`/api/tts`（Gemini 語音合成）、`/api/config`（GET 回傳 `hasKey`、`version`、`csvFolder`；POST 存金鑰）、`/api/csv-folder`（POST 改歌單資料夾）、`/api/csv/list`、`/api/csv/file?name=`（GET 讀原始位元組、POST `{text}` 存檔並加 BOM）、`/api/sheet-config`（POST 存試算表設定）、`/api/sheet/tabs`、`/api/sheet/read?gid=`（回傳 CSV）、`/api/sheet/write?gid=`（POST `{header, rows}` 轉給 Apps Script）、其餘為 `public/` 靜態檔 |
+| `google.js` | Google 帳號登入（OAuth 電腦版應用程式、PKCE、轉回 `http://127.0.0.1:埠/?state=…`）與同義字同步（Drive `appDataFolder` 的 `synonyms.json`）。路由 `/api/google/status、client、login、logout、sync` 都是 POST 並檢查 `fromThisPage()`；token 不傳給網頁 |
 | `public/index.html` | 版面：外框、標題與齒輪選單、正在播放、客廳場景、播放列、今晚曲目、對話框（編輯歌曲、設定）、亮度遮罩 `#dimmer` |
 | `public/i18n.js` | 多語言文字：`T`（介面字串，每個 key 是［繁中, 簡中, 英文］）、`UI_LANGS`、`INTRO_LANGS`（簡介可用：zh-TW、zh-CN、en、ja、ko）、`SONG_LANGS`／`LANG_NAMES`／`LANG_SHORT`（歌曲語言分類：zh 中文〔繁簡粵都算〕、en、ja、ko、nan 台語、other；`LANG_NAMES` 是選單用、附該語言自己的寫法，`LANG_SHORT` 是清單與 CSV 用的短名稱）、`INTRO_TEMPLATES`（沒有簡介稿時自動組成的開場白，每種簡介語言一個）。在 `app.js` 之前載入 |
 | `public/app.js` | 全部前端邏輯，用 `// ---------- 區塊 ----------` 分段：資料、清單、編輯、朗讀、播放器、選項、設定、CSV、齒輪選單、收放 |
@@ -19,7 +20,7 @@ description: 維護「黑膠音樂會」（D:\Personal_Git\vinyl-concert，本�
 | `public/style.css` | 復古海報風格，外框與今晚曲目為暗色系（夜間不刺眼）；客廳動態效果（唱片轉、真空管亮、喇叭震、茶杯冒煙、燈光、灰塵）用百分比定位在 `room.jpg` 上 |
 | `public/img/room.jpg` | 寫實客廳照（2456×944）。牆上經文畫（以賽亞書 60:19）的暗胡桃木畫框約在 x 1856–2060、y 79–344；左牆天燈照片畫框 x 600–900、y 75–265；左音箱頂上的基督像立式相框約 x 58–166、y 392–551（底邊斜率 27/160，與音箱正面上緣平行；該上緣在 x70→230 由 y570 升到 543）；象棋已改成白棋身紅／黑字；兩杯茶是洛神花茶（深紅色；原本煎餅旁的第三杯已拿掉，桌面用補色＋木紋補回）；茶几上有一個米白金邊瓷盤（靠近兩杯茶；已放大，中心 x 1147、y 848，半徑 93×27，用程式畫的：側邊、外緣、雙金線、內圈往後漸暗），盤上三片稍微分開交疊的淡色、不規則形花生薄煎餅（花生碎只嵌在每片前端 1/3；其中一片缺角，花生碎集中在右端），以及三顆深紅褐色蜜金棗（照使用者提供的實物照片畫的；原本在茶几右前方桌角 x 1458–1510、y 840–872，已移到瓷盤右半邊並放大成兩倍：球半徑約 16，中心約 (1214,836)、(1192,840)、(1205,852)，各自包著透明雪花印花糖果紙（圓角方形外膜＋左右扭結）；煎餅整組移到盤子左半邊，兩者不重疊；原位置用桌面補回）。使用者同意把自己的照片放進公開 repo |
 | `apps-script.gs` | 貼到 Google 試算表的 Apps Script（網頁應用程式）：`tabs`、`read`、`write` 三個動作，用 `KEY` 密碼保護。寫入只改表頭（含「歌名」那列）以下、對應欄位的資料格；歌變多時插在資料中間讓統計公式範圍擴大，變少時只清內容；純數字存成數字 |
-| `config.json` | 本機設定，**不進 git**：`geminiKey`、`geminiModel`（簡介模型）、`ttsModel`（語音模型）、`sheetId`／`scriptUrl`（Google 試算表與 Apps Script；密碼不在這裡）、`csvFolder`（歌單資料夾，沒設就用 `server.js` 的 `DEFAULT_CSV_FOLDER`，即使用者的 Google 雲端硬碟資料夾；注意路徑中 `Obsidian  repository` 是兩個空格） |
+| `config.json` | 本機設定，**不進 git**：`geminiKey`、`geminiModel`（簡介模型）、`ttsModel`（語音模型）、`sheetId`／`scriptUrl`（Google 試算表與 Apps Script；密碼不在這裡）、`google`（登入憑證與 token）、`csvFolder`（歌單資料夾，沒設就用 `server.js` 的 `DEFAULT_CSV_FOLDER`，即使用者的 Google 雲端硬碟資料夾；注意路徑中 `Obsidian  repository` 是兩個空格） |
 | `tts-cache/` | 語音快取，**不進 git**。檔名是「v2＋聲音＋風格＋稿子」的 SHA-1 |
 | `start.bat` | 使用者平常的啟動方式：裝套件、開瀏覽器、跑 `node server.js` |
 | `歌單範本.csv` | CSV 匯入範本 |
@@ -81,6 +82,7 @@ description: 維護「黑膠音樂會」（D:\Personal_Git\vinyl-concert，本�
 - 類別清單 `#catMenu`（「類別選單」）：原生 select 不能只用聲音打開（`showPicker()` 要使用者動作），所以另做 popover；編號只在清單開著時有效。類別的其他說法放 `i18n.js` 的 `CAT_SAY`。
 - 影片放大：`setVideoBig()` 只切換 `body.video-big`（CSS 填滿網頁），不要搬動或重建 iframe，影片會重新載入；`applyVideoBig()` 由 `setPhase()` 呼叫，只有 playing／paused 才放大。
 - 同義字：使用者改過的說法存在 localStorage `vinyl.synonyms`（只存改過的功能），`buildAliases()` 套用；`c.def0` 是預設。類別也在同義字視窗裡（`catCmds()`，id 是 `tab:`＋gid）。
+- 同義字同步：`vinyl.synonyms` 每筆有改動時間 `t`，只有 `t` 沒有 `zh`／`en` 表示還原成預設（不要刪掉，否則別台的舊資料會跑回來）；合併在 `google.js` 的 `mergeItems()`，以後改的為準。`vinyl.synOwner` 是這份同義字屬於哪個帳號，換帳號時收到 `vinyl.synonyms@帳號`，不混在一起。測試用 `GOOGLE_MOCK`（假 Google 伺服器網址）與 `VINYL_CONFIG`（另一個設定檔），不要動使用者的 `config.json`。
 - 關機、關閉程式：`askPower()` 先問，`strict` 期間只說「確定」不算，要說「確定關機」「確定關閉」。伺服器 `/api/shutdown`（60 秒）、`/api/shutdown-cancel`、`/api/quit`；測試一定要加環境變數 `POWER_DRY=1`。
 - 全螢幕由伺服器 `/api/f11` 按真的 F11（檢查 Host／Origin／`X-Vinyl`），失敗才改成等使用者點一下。
 - 測試：主控台 `voiceRun("燈球開")` 執行、`voiceParse("…")` 只看解析、`voiceLog()` 看最近聽到什麼；自動測試用假的 `SpeechRecognition`。

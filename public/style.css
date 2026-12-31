@@ -450,6 +450,9 @@ dialog textarea { resize: vertical; line-height: 1.7; font-family: var(--serif);
 .spacer { flex: 1; }
 .hint { font-size: 13px; color: var(--ink-soft); margin: 0 0 6px; min-height: 1em; }
 .hint.err { color: #b03a1e; }
+.g-box { margin: 10px 0; }
+.g-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.g-btns [hidden] { display: none; }
 
 /* ---------- 窄螢幕：曲目移到下方 ---------- */
 @media (max-width: 860px) {

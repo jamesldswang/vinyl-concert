@@ -6,10 +6,11 @@ import crypto from "node:crypto";
 import path from "node:path";
 import { execFile, spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { createGoogle } from "./google.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC = path.join(here, "public");
-const CONFIG = path.join(here, "config.json");
+const CONFIG = process.env.VINYL_CONFIG || path.join(here, "config.json");   // VINYL_CONFIG：測試用
 const PORT = Number(process.env.PORT) || 5178;
 const VERSION = JSON.parse(fs.readFileSync(path.join(here, "package.json"), "utf8")).version;
 
@@ -24,6 +25,27 @@ const MIME = {
 
 function readConfig() {
   try { return JSON.parse(fs.readFileSync(CONFIG, "utf8")); } catch { return {}; }
+}
+
+const google = createGoogle({ readConfig, writeConfig: (c) => fs.writeFileSync(CONFIG, JSON.stringify(c, null, 2)), port: PORT });
+
+// Google 登入與同義字同步。只接受本機這個網頁
+const LOGIN_TEXT = {
+  "": "✔ 登入完成，可以關掉這個分頁，回到黑膠音樂會。<br>Signed in. You can close this tab.",
+  denied: "登入已取消，可以關掉這個分頁。<br>Sign-in was cancelled.",
+  noScope: "還缺一個權限：請重新登入，並勾選「查看及管理應用程式本身的設定資料」。<br>Please sign in again and tick the app data permission.",
+  badState: "這個登入連結已經失效，請回黑膠音樂會重新按「用 Google 登入」。<br>This sign-in link has expired. Please start again.",
+};
+async function googleRoute(req, res, name) {
+  if (req.method !== "POST" || !fromThisPage(req)) return sendJson(res, 403, { error: "forbidden" });
+  try {
+    if (name === "status") return sendJson(res, 200, google.status());
+    if (name === "client") { google.setClient(await readBody(req)); return sendJson(res, 200, google.status()); }
+    if (name === "login") return sendJson(res, 200, { url: google.loginUrl() });
+    if (name === "logout") { await google.logout(); return sendJson(res, 200, google.status()); }
+    if (name === "sync") return sendJson(res, 200, await google.sync(await readBody(req)));
+    return sendJson(res, 404, { error: "Not found" });
+  } catch (e) { return sendJson(res, 400, { error: typeof e?.code === "string" && /^[a-zA-Z]+$/.test(e.code) ? e.code : "offline" }); }
 }
 
 function geminiKey() {
@@ -318,6 +340,13 @@ const server = http.createServer(async (req, res) => {
   if (url.pathname === "/api/f11" && req.method === "POST") return pressF11(req, res);
   const pw = { "/api/shutdown": "shutdown", "/api/shutdown-cancel": "cancel", "/api/quit": "quit" }[url.pathname];
   if (pw && req.method === "POST") return power(req, res, pw);
+
+  if (url.pathname.startsWith("/api/google/")) return googleRoute(req, res, url.pathname.slice(12));
+  if (google.isCallback(url)) {
+    const code = await google.callback(url);
+    res.writeHead(code ? 400 : 200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" });
+    return res.end(`<!doctype html><meta charset="utf-8"><title>黑膠音樂會</title><body style="font:20px/1.8 sans-serif;background:#2a1c10;color:#f4e9d2;display:grid;place-items:center;height:90vh;text-align:center"><p>${LOGIN_TEXT[code] ?? "登入沒有成功，請回黑膠音樂會再試一次。<br>Sign-in failed. Please try again."}</p>`);
+  }
 
   if (url.pathname === "/api/intro" && req.method === "POST") {
     try {

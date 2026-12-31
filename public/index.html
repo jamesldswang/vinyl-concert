@@ -228,6 +228,17 @@
       <input type="text" id="setScriptUrl" spellcheck="false" placeholder="https://vinyl-sheet.….workers.dev">
     </label>
     <p class="hint" data-i18n="sheetHint">只填試算表網址就能讀取（試算表要設成「知道連結的任何人」可檢視）；要寫回試算表，再填 Worker 網址（Cloudflare Worker 轉給 Apps Script），作法見 README。</p>
+    <div class="g-box">
+      <span data-i18n="gTitle">Google 帳號（音控同義字同步到每台電腦）</span>
+      <p class="hint" id="gStatus" role="status"></p>
+      <div class="g-btns">
+        <button type="button" id="btnGLogin" data-i18n="gLogin">用 Google 登入</button>
+        <button type="button" id="btnGSync" data-i18n="gSync">立即同步</button>
+        <button type="button" id="btnGLogout" data-i18n="gLogout">登出</button>
+        <button type="button" id="btnGClient" data-i18n="gClient">選擇憑證檔…</button>
+        <input type="file" id="fileGClient" accept=".json,application/json" hidden>
+      </div>
+    </div>
     <p class="hint" id="appVersion"></p>
     <div class="dlg-actions">
       <button type="button" id="btnClearKey" data-i18n="clearKey">清除金鑰</button>
@@ -265,6 +276,7 @@
     <h3 data-i18n="synonyms">音控同義字</h3>
     <p class="hint" data-i18n="synTip"></p>
     <p class="hint" id="synMissed"></p>
+    <p class="hint" id="synCloud"></p>
     <div class="syn-tools"><input type="search" id="synSearch" data-i18n-ph="synSearch"><span id="synCount"></span></div>
     <div id="synRows"></div>
     <div class="dlg-actions">
