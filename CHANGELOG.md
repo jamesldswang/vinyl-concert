@@ -5,6 +5,14 @@
 
 ## [未發佈]
 
+## [1.13.0] - 2026-12-31
+
+### 新功能
+- 可以用 Google 帳號登入（「設定」裡），音控同義字會自動同步，同一個帳號的每台電腦共用；第一次使用要先建立憑證檔，作法見 README
+
+### 已知狀況
+- Google 登入與同步只用模擬的 Google 伺服器測過，尚未用真的 Google 帳號測過
+
 ## [1.12.2] - 2026-12-20
 
 ### 新功能
@@ -222,7 +230,8 @@
 ### 新功能
 - 第一版：歌單、播放前簡介、循環、CSV 匯入匯出、AI 產生簡介
 
-[未發佈]: https://github.com/jamesldswang/vinyl-concert/compare/v1.12.2...HEAD
+[未發佈]: https://github.com/jamesldswang/vinyl-concert/compare/v1.13.0...HEAD
+[1.13.0]: https://github.com/jamesldswang/vinyl-concert/compare/v1.12.2...v1.13.0
 [1.12.2]: https://github.com/jamesldswang/vinyl-concert/compare/v1.12.1...v1.12.2
 [1.12.1]: https://github.com/jamesldswang/vinyl-concert/compare/v1.12.0...v1.12.1
 [1.12.0]: https://github.com/jamesldswang/vinyl-concert/compare/v1.11.2...v1.12.0
