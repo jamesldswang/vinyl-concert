@@ -5,6 +5,15 @@
 
 ## [未發佈]
 
+## [1.15.0] - 2027-01-01
+
+### 新功能
+- 公開網站版（Cloudflare）：不用安裝，打開網址就能聽。歌單從 Google 試算表唯讀載入，已產生過的 Gemini 簡介語音直接播放，其他的用瀏覽器語音念；自己改的喜好度和勾選存在各自的瀏覽器
+- 公開網站的「設定」有管理者登入，登入後才能編輯歌曲、用 AI 產生簡介和 Gemini 語音。關機、F11、歌單資料夾、寫回試算表等本機功能不會出現在網站上
+
+### 修正
+- 重新開網頁時，YouTube 程式比網頁程式先載入完，播放器有時不會建立、歌曲一直載入中
+
 ## [1.14.0] - 2027-01-01
 
 ### 新功能
@@ -235,7 +244,8 @@
 ### 新功能
 - 第一版：歌單、播放前簡介、循環、CSV 匯入匯出、AI 產生簡介
 
-[未發佈]: https://github.com/jamesldswang/vinyl-concert/compare/v1.14.0...HEAD
+[未發佈]: https://github.com/jamesldswang/vinyl-concert/compare/v1.15.0...HEAD
+[1.15.0]: https://github.com/jamesldswang/vinyl-concert/compare/v1.14.0...v1.15.0
 [1.14.0]: https://github.com/jamesldswang/vinyl-concert/compare/v1.13.0...v1.14.0
 [1.13.0]: https://github.com/jamesldswang/vinyl-concert/compare/v1.12.2...v1.13.0
 [1.12.2]: https://github.com/jamesldswang/vinyl-concert/compare/v1.12.1...v1.12.2
