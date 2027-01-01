@@ -61,6 +61,13 @@
         <p class="bg" id="nowBg"></p>
       </div>
       <div class="video-wrap" id="videoWrap"><div id="player"></div><button id="btnVideoSmall" data-i18n="videoSmall" data-i18n-title="videoSmallTitle" title="影片縮回原本大小（Esc）">✕ 縮小</button></div>
+      <!-- 這首歌的喜好度：三個只能選一個，再按一次取消（未評） -->
+      <div class="now-fav" id="nowFav" role="group" aria-labelledby="nowFavLabel" data-i18n-title="favRateTitle" title="這首歌的喜好度，再按一次取消" hidden>
+        <b id="nowFavLabel" data-i18n="favLabel">喜好度</b>
+        <label><input type="checkbox" value="H"> <span data-i18n="favH">H（高）</span></label>
+        <label><input type="checkbox" value="M"> <span data-i18n="favM">M（中）</span></label>
+        <label><input type="checkbox" value="L"> <span data-i18n="favL">L（低）</span></label>
+      </div>
     </div>
 
     <!-- 載入中：產生語音或影片緩衝時顯示 -->

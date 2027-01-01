@@ -130,6 +130,7 @@ function pick(act, s = current()) {
   saveSongs();
   return { on: s.enabled, text: s.title };
 }
+const rate1 = (v) => () => { const s = current(); if (!s) return false; rateSong(s, v); return { text: s.title }; };   // 幫正在播的歌評喜好度
 function scrollList(dir) {
   const d = dlgOpen(), box = d || $("songList");
   const el = [box, ...box.querySelectorAll("*")].find((x) => x.scrollHeight > x.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(x).overflowY))
@@ -234,6 +235,10 @@ const COMMANDS = [
   C("fav-m", "vgSong", ["M以上", "喜好度中以上", "喜好度中"], ["medium and up"], () => choose("favFilter", "M"), { filter: true }),
   C("fav-l", "vgSong", ["L以上", "喜好度低以上", "喜好度低"], ["low and up"], () => choose("favFilter", "L"), { filter: true }),
   C("fav-all", "vgSong", ["喜好度全部", "全部喜好度", "不限喜好度"], ["any rating", "all ratings"], () => choose("favFilter", ""), { filter: true }),
+  C("rate-h", "vgSong", ["這首喜好度高", "這首歌喜好度高", "這首評高", "這首評H"], ["rate this song high", "rate high"], rate1("H")),
+  C("rate-m", "vgSong", ["這首喜好度中", "這首歌喜好度中", "這首評中", "這首評M"], ["rate this song medium", "rate medium"], rate1("M")),
+  C("rate-l", "vgSong", ["這首喜好度低", "這首歌喜好度低", "這首評低", "這首評L"], ["rate this song low", "rate low"], rate1("L")),
+  C("rate-none", "vgSong", ["取消這首喜好度", "取消這首的喜好度", "清除這首喜好度"], ["clear rating", "clear this rating"], rate1("")),
   C("lang-all", "vgSong", ["全部語言", "所有語言", "不限語言"], ["all languages", "any language"], () => choose("langFilter", ""), { filter: true }),
   C("lang-zh", "vgSong", ["中文歌", "中文歌曲", "國語歌", "只播中文歌"], ["chinese songs"], () => choose("langFilter", "zh"), { filter: true }),
   C("lang-en", "vgSong", ["英文歌", "英文歌曲", "英語歌", "只播英文歌"], ["english songs"], () => choose("langFilter", "en"), { filter: true }),

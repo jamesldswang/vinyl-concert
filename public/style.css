@@ -139,6 +139,12 @@ button.primary:hover { background: #5a3e29; }
   box-shadow: 0 10px 24px #000b;
 }
 .video-wrap iframe { width: 100%; height: 100%; border: 0; display: block; }
+/* 影片右邊：這首歌的喜好度 */
+.now-fav { flex: none; display: flex; flex-direction: column; gap: 8px; font-size: 14px; white-space: nowrap; text-shadow: 0 1px 4px #000c; }
+.now-fav[hidden] { display: none; }
+.now-fav b { color: var(--brass); font-family: var(--serif); }
+.now-fav label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+.now-fav input { width: 16px; height: 16px; margin: 0; accent-color: var(--label); cursor: pointer; }
 /* 影片放大：填滿整個網頁，蓋過所有畫面，只讓提示訊息和亮度遮罩在上面 */
 #btnVideoSmall { display: none; }
 body.video-big .now-area { z-index: 8000; }
@@ -360,7 +366,7 @@ main.collapsed .room-img {
 /* ---------- 隱藏文字：只留客廳場景 ---------- */
 #btnShowText { display: none; }
 .scene-only main, .scene-only main.collapsed { grid-template: 1fr / 1fr; gap: 0; }
-.scene-only :is(.stage-head, .now, .loading, .list, .list-toggle, .toast) { display: none !important; }
+.scene-only :is(.stage-head, .now, .now-fav, .loading, .list, .list-toggle, .toast) { display: none !important; }
 .scene-only .now-area { position: absolute; padding: 0; }
 .scene-only .video-wrap.show { width: 0; border: 0; outline: 0; box-shadow: none; }  /* 縮成 0 不用 display:none，影片才會繼續播 */
 .scene-only .room { margin-top: 0; -webkit-mask-image: none; mask-image: none; }
@@ -464,6 +470,8 @@ dialog textarea { resize: vertical; line-height: 1.7; font-family: var(--serif);
   .stage-head { padding-left: 56px; padding-right: 56px; }
   .now-area { flex-direction: column; }
   .video-wrap.show { width: 100%; }
+  .now-fav { flex-flow: row wrap; gap: 6px 14px; order: 1; }
+  .video-wrap { order: 2; }
 }
 
 /* 音控：開著時勾選框旁邊有紅點（空心＝暫時沒在聽）；提示在畫面上方 */

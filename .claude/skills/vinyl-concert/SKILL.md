@@ -42,6 +42,7 @@ description: 維護「黑膠音樂會」（D:\Personal_Git\vinyl-concert，本�
 
 - 使用者的試算表以線上版為主（每個分頁一個類別，名稱如「民歌」「古典音樂」，會增加，不要寫死；第 1–7 列是標題與統計公式，第 8 列表頭，多「分類」「序號」「Favorite」欄；「播放」欄只用 On／Off；Favorite 評 L 的歌仍照常播放，另一個 AI 會隔天替換曲目）。同資料夾的 `民歌及演唱者.xlsx` 只是副本，不讀寫它。
 - 喜好度是歌曲欄位 `fav`（"H"／"M"／"L"／""，`parseFav()` 正規化），表頭認「Favorite」「喜好度」等（`HEADER_ALIASES.fav`）。`settings.favFilter` 是門檻：選 M 播 H、M；未評的只在全部時播。篩選統一走 `matchFilter`（語言＋喜好度），`inPool`、`visibleSongs`、計數都用它。兩個篩選選單在搜尋列下面的 `.list-filters`。
+- 影片右邊的喜好度勾選框 `#nowFav`（沒選歌時隱藏）改目前這首歌的 `fav`：`renderFav()` 由 `renderList()` 呼叫，`rateSong()` 和音控 `rate-h`／`m`／`l`／`none` 共用；只存本機，要「存回試算表」才寫回。
 - Apps Script 密碼依使用者要求不顯示、不存設定：`server.js` 的 `SCRIPT_KEY_TC` 存每個字元的 8 位元二補數（256 − 字元碼），`scriptKey()` 轉回；設定視窗只有網址欄。要和試算表裡 Apps Script 的 `KEY` 一致。
 - 沒設定 Gemini API 金鑰時「新增歌曲」會擋下（`btnAdd` 先查 `/api/config` 的 `hasKey`），其他功能不受影響。
 - `cloudflare-worker/worker.js`：Cloudflare Worker，Secret `SCRIPT_URL` 存真正的 Apps Script 網址，只收 POST 的 tabs／read／write，原樣轉給 Apps Script（含 key）並回傳；變數 `READ_ONLY=1` 擋寫入。`config.json` 的 `scriptUrl` 填 Worker 網址（直接填 Apps Script 網址也行，送出的資料一樣）。

@@ -214,7 +214,16 @@ function renderList() {
   $("checkAll").checked = shown.length > 0 && vis === shown.length;
   $("checkAll").indeterminate = vis > 0 && vis < shown.length;
   $("emptyHint").hidden = songs.length > 0;
+  renderFav();
 }
+// 影片右邊的喜好度勾選框：改的是目前這首歌，和編輯視窗、試算表的 Favorite 是同一個欄位
+function renderFav() {
+  const s = current();
+  $("nowFav").hidden = !s;
+  for (const b of $("nowFav").querySelectorAll("input")) b.checked = !!s && s.fav === b.value;
+}
+function rateSong(s, v) { s.fav = v; saveSongs(); }
+$("nowFav").addEventListener("change", (e) => { const s = current(); if (s) rateSong(s, e.target.checked ? e.target.value : ""); });
 // 全選只影響目前顯示的歌（有語言篩選或搜尋時，其他歌不動）
 $("checkAll").addEventListener("change", () => {
   for (const s of visibleSongs()) s.enabled = $("checkAll").checked;

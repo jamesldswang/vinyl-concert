@@ -273,6 +273,7 @@ const T = {
   favH: ["H（高）", "H（高）", "H (high)"],
   favM: ["M（中）", "M（中）", "M (medium)"],
   favL: ["L（低）", "L（低）", "L (low)"],
+  favRateTitle: ["這首歌的喜好度，再按一次取消", "这首歌的喜好度，再按一次取消", "Rate this song; click again to clear"],
   favAll: ["喜好：全部", "喜好：全部", "Rating: all"],
   favOnlyH: ["只播 H", "只播 H", "H only"],
   favUpM: ["M 以上（H、M）", "M 以上（H、M）", "M and up (H, M)"],
