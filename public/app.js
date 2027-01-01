@@ -1370,6 +1370,8 @@ function applySheets(tabs, got, keepDirty) {
     if (id) s.id = id;
     taken.add(s.id);
   }
+  // 試算表新增的分頁：提示一下，讓使用者知道選單裡多了哪個類別（第一次載入不算）
+  const added = wasSheet ? sheets.filter((x) => !settings.sheets.some((p) => p.gid === x.gid)) : [];
   const olds = songs;
   songs = list;
   for (const x of sheets) if (x.fresh) { delete x.fresh; x.sig = rowsSig(x); }
@@ -1382,11 +1384,12 @@ function applySheets(tabs, got, keepDirty) {
   renderList();
   toast([
     tr("sheetLoadedAll", { k: sheets.length, n: songs.length }),
+    added.length && tr("sheetNewTabs", { t: tabNames(added) }),
     failed.length && tr("sheetSomeFail", { t: failed.join("、") }),
     skipped.length && tr("sheetSkipped", { t: tabNames(skipped) }),
     changed.length && tr("sheetDirtyChanged", { t: tabNames(changed) }),
     kept.length && tr("sheetDirtyKept", { t: tabNames(kept) }),
-  ].filter(Boolean).join("\n"), failed.length || skipped.length || changed.length || kept.length ? 7000 : 2600);
+  ].filter(Boolean).join("\n"), failed.length || skipped.length || changed.length || kept.length || added.length ? 7000 : 2600);
 }
 
 // 依分頁原本的表頭排出這個分頁的每一列；播放器沒有的欄位用 s.extra 原樣帶回，序號重新編。

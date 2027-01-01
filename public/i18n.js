@@ -20,6 +20,14 @@ const LANG_NAMES = {
 const CAT_EN = {
   "民歌": "Folk Songs", "流行老歌": "Pop Oldies", "2000後流行歌": "Pop Since 2000", "英文老歌": "English Oldies",
   "YouTube熱門": "YouTube Hits", "古典音樂": "Classical", "LDS教會音樂": "LDS Church Music", "口琴": "Harmonica",
+  // 以後可能新增的類別：先準備好英文名稱，新分頁不用改程式（沒列到的照原名顯示）
+  "爵士樂": "Jazz", "爵士": "Jazz", "藍調": "Blues", "搖滾": "Rock", "搖滾樂": "Rock", "鄉村音樂": "Country", "鄉村歌曲": "Country",
+  "台語歌": "Taiwanese Songs", "台語老歌": "Taiwanese Oldies", "國語老歌": "Mandarin Oldies", "粵語歌": "Cantonese Songs", "粵語老歌": "Cantonese Oldies",
+  "日文歌": "Japanese Songs", "日本歌": "Japanese Songs", "韓文歌": "Korean Songs", "韓國歌": "Korean Songs", "西洋老歌": "Western Oldies",
+  "兒歌": "Children's Songs", "童謠": "Nursery Rhymes", "聖誕歌曲": "Christmas Songs", "聖誕歌": "Christmas Songs", "詩歌": "Hymns", "聖詩": "Hymns",
+  "電影配樂": "Film Scores", "電影音樂": "Movie Music", "電影主題曲": "Movie Themes", "音樂劇": "Musicals", "歌劇": "Opera", "輕音樂": "Easy Listening",
+  "鋼琴": "Piano", "鋼琴曲": "Piano", "小提琴": "Violin", "大提琴": "Cello", "吉他": "Guitar", "薩克斯風": "Saxophone", "國樂": "Chinese Instrumental",
+  "交響樂": "Symphonic", "合唱": "Choral", "民謠": "Folk", "校園民歌": "Campus Folk Songs", "懷舊金曲": "Golden Oldies", "抒情歌": "Ballads", "情歌": "Love Songs",
 };
 // 類別的其他說法（音控用）：語音辨識可能寫成這些字
 const CAT_SAY = {
@@ -289,6 +297,7 @@ const T = {
   sheetReload: ["重新從試算表載入", "重新从表格载入", "Reload from the sheet"],
   sheetLoadedAll: ["已載入 {k} 個類別，共 {n} 首", "已载入 {k} 个类别，共 {n} 首", "Loaded {k} categories, {n} songs"],
   sheetSomeFail: ["這次讀不到：{t}", "这次读不到：{t}", "Couldn't read: {t}"],
+  sheetNewTabs: ["新類別：{t}", "新类别：{t}", "New categories: {t}"],
   sheetSkipped: ["略過沒有歌單表頭的分頁：{t}", "跳过没有歌单表头的分页：{t}", "Skipped tabs without a song header: {t}"],
   sheetNothing: ["沒有需要存回的變更", "没有需要保存的修改", "No changes to save"],
   sheetTabsFail: ["讀不到試算表分頁：{e}", "读不到表格分页：{e}", "Couldn't list the sheet tabs: {e}"],
