@@ -5,6 +5,8 @@
 
 ## [未發佈]
 
+## [1.16.0] - 2027-01-02
+
 ### 新功能
 - 試算表新增分頁（新類別）時，載入後右下角會提示「新類別：…」；新類別自動出現在類別選單，可以單獨播放，也能用說的（「播放爵士樂」）
 - 英文介面先準備好常見類別的英文名稱（爵士樂、藍調、搖滾、兒歌、聖誕歌曲、電影配樂、鋼琴等），以後新增這些分頁不用改程式；沒列到的照原名顯示
@@ -248,7 +250,8 @@
 ### 新功能
 - 第一版：歌單、播放前簡介、循環、CSV 匯入匯出、AI 產生簡介
 
-[未發佈]: https://github.com/jamesldswang/vinyl-concert/compare/v1.15.0...HEAD
+[未發佈]: https://github.com/jamesldswang/vinyl-concert/compare/v1.16.0...HEAD
+[1.16.0]: https://github.com/jamesldswang/vinyl-concert/compare/v1.15.0...v1.16.0
 [1.15.0]: https://github.com/jamesldswang/vinyl-concert/compare/v1.14.0...v1.15.0
 [1.14.0]: https://github.com/jamesldswang/vinyl-concert/compare/v1.13.0...v1.14.0
 [1.13.0]: https://github.com/jamesldswang/vinyl-concert/compare/v1.12.2...v1.13.0
