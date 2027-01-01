@@ -5,6 +5,11 @@
 
 ## [未發佈]
 
+## [1.14.0] - 2027-01-01
+
+### 新功能
+- YouTube 小畫面右邊多了喜好度勾選框（H 高、M 中、L 低），直接幫正在播的歌評分，再按一次取消；也可以用說的：「這首喜好度高」「這首喜好度中」「這首喜好度低」「取消這首喜好度」
+
 ## [1.13.0] - 2026-12-31
 
 ### 新功能
@@ -230,7 +235,8 @@
 ### 新功能
 - 第一版：歌單、播放前簡介、循環、CSV 匯入匯出、AI 產生簡介
 
-[未發佈]: https://github.com/jamesldswang/vinyl-concert/compare/v1.13.0...HEAD
+[未發佈]: https://github.com/jamesldswang/vinyl-concert/compare/v1.14.0...HEAD
+[1.14.0]: https://github.com/jamesldswang/vinyl-concert/compare/v1.13.0...v1.14.0
 [1.13.0]: https://github.com/jamesldswang/vinyl-concert/compare/v1.12.2...v1.13.0
 [1.12.2]: https://github.com/jamesldswang/vinyl-concert/compare/v1.12.1...v1.12.2
 [1.12.1]: https://github.com/jamesldswang/vinyl-concert/compare/v1.12.0...v1.12.1
