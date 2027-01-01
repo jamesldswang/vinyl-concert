@@ -24,13 +24,13 @@
       <div class="menu">
         <button id="btnMenu" class="gear" data-i18n-title="menu" title="選單" aria-haspopup="true" aria-expanded="false">⚙</button>
         <div class="menu-pop" id="menuPop" hidden>
-          <button id="btnAdd" data-i18n="addSong">＋ 新增歌曲</button>
-          <button id="btnImport" data-i18n="importCsv">匯入 CSV</button>
+          <button class="admin-only" id="btnAdd" data-i18n="addSong">＋ 新增歌曲</button>
+          <button class="local-only" id="btnImport" data-i18n="importCsv">匯入 CSV</button>
           <button id="btnExport" data-i18n="exportCsv">匯出 CSV</button>
           <hr>
-          <button id="btnFolderLoad" data-i18n="folderLoad">從資料夾載入歌單</button>
-          <button id="btnFolderSave" data-i18n="folderSave">存到資料夾</button>
-          <button id="btnSheetSave" data-i18n="sheetSave" hidden>存回試算表</button>
+          <button class="local-only" id="btnFolderLoad" data-i18n="folderLoad">從資料夾載入歌單</button>
+          <button class="local-only" id="btnFolderSave" data-i18n="folderSave">存到資料夾</button>
+          <button class="local-only" id="btnSheetSave" data-i18n="sheetSave" hidden>存回試算表</button>
           <button id="btnFull">全螢幕</button>
           <hr>
           <button id="btnSynonyms" data-i18n="synonyms">音控同義字</button>
@@ -194,7 +194,7 @@
     <label><span data-i18n="fIntroEn">簡介朗讀稿（英文）</span><textarea name="introEn" rows="6"></textarea></label>
     <p class="hint" id="aiHint"></p>
     <div class="dlg-actions">
-      <button type="button" id="btnAI" data-i18n="aiGen">✨ AI 產生簡介</button>
+      <button class="admin-only" type="button" id="btnAI" data-i18n="aiGen">✨ AI 產生簡介</button>
       <button type="button" id="btnPreview" data-i18n="preview">試聽朗讀</button>
       <span class="spacer"></span>
       <button value="cancel" formnovalidate data-i18n="cancel">取消</button>
@@ -220,22 +220,32 @@
     <label><span data-i18n="browserVoice">瀏覽器語音的聲音</span><select id="setVoice"></select></label>
     <label><span data-i18n="browserRate">瀏覽器語音語速</span><input type="range" id="setRate" min="0.6" max="1.4" step="0.05" value="1"></label>
     <label><span data-i18n="seconds">不朗讀時，簡介顯示秒數</span><input type="number" id="setSeconds" min="10" max="180" value="60"></label>
-    <label><span data-i18n="keyLabel">Gemini API 金鑰（AI 產生簡介用，只存在本機 config.json）</span>
+    <label class="local-only"><span data-i18n="keyLabel">Gemini API 金鑰（AI 產生簡介用，只存在本機 config.json）</span>
       <input type="password" id="setKey" data-i18n-ph="keyPh" placeholder="（留空表示不變更）">
     </label>
-    <p class="hint" id="keyStatus"></p>
-    <label><span data-i18n="folderLabel">歌單資料夾（「從資料夾載入歌單」「存到資料夾」用）</span>
+    <p class="hint local-only" id="keyStatus"></p>
+    <label class="local-only"><span data-i18n="folderLabel">歌單資料夾（「從資料夾載入歌單」「存到資料夾」用）</span>
       <input type="text" id="setCsvFolder" spellcheck="false">
     </label>
-    <p class="hint" data-i18n="folderHint">可以填 Google 雲端硬碟同步資料夾，例如 G:\我的雲端硬碟\…；留空恢復預設。</p>
-    <label><span data-i18n="sheetLabel">Google 試算表網址（每個分頁是一個類別）</span>
+    <p class="hint local-only" data-i18n="folderHint">可以填 Google 雲端硬碟同步資料夾，例如 G:\我的雲端硬碟\…；留空恢復預設。</p>
+    <label class="local-only"><span data-i18n="sheetLabel">Google 試算表網址（每個分頁是一個類別）</span>
       <input type="text" id="setSheetUrl" spellcheck="false" placeholder="https://docs.google.com/spreadsheets/d/…">
     </label>
-    <label><span data-i18n="scriptLabel">Worker 網址（寫回試算表用；也可填 Apps Script 網址）</span>
+    <label class="local-only"><span data-i18n="scriptLabel">Worker 網址（寫回試算表用；也可填 Apps Script 網址）</span>
       <input type="text" id="setScriptUrl" spellcheck="false" placeholder="https://vinyl-sheet.….workers.dev">
     </label>
-    <p class="hint" data-i18n="sheetHint">只填試算表網址就能讀取（試算表要設成「知道連結的任何人」可檢視）；要寫回試算表，再填 Worker 網址（Cloudflare Worker 轉給 Apps Script），作法見 README。</p>
-    <div class="g-box">
+    <p class="hint local-only" data-i18n="sheetHint">只填試算表網址就能讀取（試算表要設成「知道連結的任何人」可檢視）；要寫回試算表，再填 Worker 網址（Cloudflare Worker 轉給 Apps Script），作法見 README。</p>
+    <!-- 公開網站才有：管理者登入 -->
+    <div class="g-box site-only">
+      <span data-i18n="adminTitle">管理者登入</span>
+      <p class="hint" id="adminStatus" role="status"></p>
+      <div class="g-btns">
+        <input type="password" id="adminPass" autocomplete="current-password" data-i18n-ph="adminPass" placeholder="管理密碼">
+        <button type="button" id="btnAdminLogin" data-i18n="adminLogin">登入</button>
+        <button type="button" id="btnAdminLogout" data-i18n="gLogout" hidden>登出</button>
+      </div>
+    </div>
+    <div class="g-box local-only">
       <span data-i18n="gTitle">Google 帳號（音控同義字同步到每台電腦）</span>
       <p class="hint" id="gStatus" role="status"></p>
       <div class="g-btns">
@@ -248,7 +258,7 @@
     </div>
     <p class="hint" id="appVersion"></p>
     <div class="dlg-actions">
-      <button type="button" id="btnClearKey" data-i18n="clearKey">清除金鑰</button>
+      <button class="local-only" type="button" id="btnClearKey" data-i18n="clearKey">清除金鑰</button>
       <span class="spacer"></span>
       <button value="ok" class="primary" data-i18n="done">完成</button>
     </div>
@@ -283,7 +293,7 @@
     <h3 data-i18n="synonyms">音控同義字</h3>
     <p class="hint" data-i18n="synTip"></p>
     <p class="hint" id="synMissed"></p>
-    <p class="hint" id="synCloud"></p>
+    <p class="hint local-only" id="synCloud"></p>
     <div class="syn-tools"><input type="search" id="synSearch" data-i18n-ph="synSearch"><span id="synCount"></span></div>
     <div id="synRows"></div>
     <div class="dlg-actions">
@@ -304,6 +314,7 @@
 <div id="dimmer" aria-hidden="true"></div>
 
 <script src="https://www.youtube.com/iframe_api"></script>
+<script src="site.js"></script>
 <script src="i18n.js"></script>
 <script src="t2s.js"></script>
 <script src="app.js"></script>

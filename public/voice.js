@@ -67,7 +67,7 @@ function findSong(text) {
 }
 
 // ---------- 動作 ----------
-const press = (id) => { const b = $(id); if (!b || b.disabled || b.hidden) return false; b.click(); return true; };
+const press = (id) => { const b = $(id); if (!b || b.disabled || b.hidden || getComputedStyle(b).display === "none") return false; b.click(); return true; };
 // 下拉選單：換值並觸發 change，和用滑鼠選一樣
 function choose(id, value) {
   const sel = $(id);
@@ -123,7 +123,7 @@ const save = (id, file) => () => {
   if (!songs.length) return press(id);
   return confirmThen(tr("vAskSave", { f: file() }), () => $(id).click());
 };
-const songAct = (op) => (_, s = current()) => { if (!s) return false; const p = songOp(op, s); if (op === "del") askFirst(p); return { text: s.title }; };
+const songAct = (op) => (_, s = current()) => { if (!s || !canOp(op)) return false; const p = songOp(op, s); if (op === "del") askFirst(p); return { text: s.title }; };
 function pick(act, s = current()) {
   if (!s) return false;
   s.enabled = want(act, isOn(s));
@@ -154,6 +154,7 @@ function fullscreen(act) {
   if (on === isFull()) return { on };
   if (!on && document.fullscreenElement) { document.exitFullscreen(); return { on }; }
   if (!document.hasFocus()) return { err: tr("vNotFront") };
+  if (PUBLIC_SITE) { onNextClick(() => document.documentElement.requestFullscreen().catch(() => {})); return { quiet: true }; }   // 網站沒有本機伺服器可以代按 F11
   fetch("/api/f11", { method: "POST", headers: { "X-Vinyl": "1" } }).then((r) => r.ok, () => false)
     .then((ok) => { if (!ok && on) onNextClick(() => document.documentElement.requestFullscreen().catch(() => {})); });
   return { on };
@@ -212,6 +213,8 @@ window.addEventListener("keydown", (e) => { if (e.key === "Escape" && catOpen())
 // filter：改變播放範圍的，前面說「播放」就從新範圍的第一首開始播（「播放民歌」）
 const C = (id, g, zh, en, run, o = {}) => ({ id, g, zh, en, run, ...o });
 const SW = { sw: true };
+// 公開網站沒有本機伺服器，這些功能不能用，指令一覽也不列
+const LOCAL_ONLY = new Set(["up", "down", "del", "sheet-save", "folder-load", "folder-save", "import", "key-clear", "shutdown", "shutdown-ok", "shutdown-no", "quit", "quit-ok"]);
 const COMMANDS = [
   C("play", "vgPlay", ["播放", "開始播放", "繼續", "繼續播放", "開始", "放音樂"], ["play", "resume", "continue", "start", "play music"], play, { verb: true }),
   C("pause", "vgPlay", ["暫停", "暫停播放", "停止", "停止播放", "音樂停"], ["pause", "stop", "stop playing", "stop the music"], () => (phase === "playing" || phase === "intro" ? press("btnPlay") : true)),
@@ -311,7 +314,7 @@ const COMMANDS = [
   C("quit", "vgSet", ["關閉程式", "關掉程式", "結束程式", "離開程式", "關閉系統"], ["quit app", "quit", "close the app", "exit app"], () => (document.hasFocus() ? askPower("quit") : { err: tr("vNotFront") })),
   C("quit-ok", "vgSet", ["確定關閉", "確認關閉", "確定結束"], ["confirm quit", "confirm close"], () => answerPower("quit")),
   C("voice", "vgSet", ["音控", "聲控", "語音控制"], ["voice", "voice control"], (act) => { if (act === "on") return { on: true }; setTimeout(() => setVoiceCtl(false), 0); return { quiet: true }; }, SW),
-];
+].filter((c) => !PUBLIC_SITE || !LOCAL_ONLY.has(c.id));
 // 介面上寫的字也都能說：按鈕和選項的繁中、簡中、英文名稱自動加進去
 const LABELS = { next: ["next"], prev: ["prev"], skip: ["skipIntro"], "loop-none": ["loopNone"], "loop-one": ["loopOne"], "loop-all": ["loopAll"], "loop-shuffle": ["loopShuffle"],
   intro: ["optIntro"], speak: ["optSpeak"], video: ["optVideo"], disco: ["optDisco"], scene: ["optScene"], list: ["listTitle"], menu: ["menu"], full: ["fullscreen"], exitfull: ["exitFullscreen"],
@@ -616,7 +619,7 @@ addEventListener("storage", (e) => { if (e.key === "vinyl.synonyms") buildAliase
 // ---------- Google 帳號：同義字同步 ----------
 // 登入、存取雲端硬碟都在伺服器（google.js），網頁只拿得到 email。本機存一份，沒網路照樣能用；
 // 開網頁、存檔、回到這個視窗、每 5 分鐘各同步一次
-const cloud = (() => {
+const cloud = PUBLIC_SITE ? { sync() {}, show() {} } : (() => {
   const OWNER = "vinyl.synOwner", KEY = "vinyl.synonyms";
   let st = { configured: false, signedIn: false, email: "", error: "" }, busy = null, again = false, waiting = 0, note = "", lastTry = 0, lastOk = 0;
   const call = async (name, body = {}) => {

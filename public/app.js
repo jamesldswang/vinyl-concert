@@ -167,8 +167,12 @@ function visibleSongs(q = $("search").value.trim().toLowerCase()) {
   return songs.filter((s) => matchFilter(s) && (!q || foldHan([s.title, s.singer, s.composer, s.lyricist].join(" ").toLowerCase()).includes(foldHan(q))));
 }
 
+// 公開網站：歌單每次從試算表重新載入，所以不能排序、刪除；編輯要先以管理者登入
+let siteAdmin = false;
+const canOp = (op) => !PUBLIC_SITE || (op === "edit" && siteAdmin);
 // 清單上每首歌的操作（按鈕和音控共用）
 async function songOp(op, s) {
+  if (!canOp(op)) return;
   if (op === "edit") return openEditor(s);
   if (op === "del") {
     if (!(await ask(tr("confirmDel", { t: s.title })))) return;
@@ -192,8 +196,8 @@ function renderList() {
     const li = document.createElement("li");
     li.className = (s.id === currentId ? "current " : "") + (isOn(s) ? "" : "off");
     li.innerHTML = `<input type="checkbox" class="pick" title="${tr("pickTitle")}"><div><div class="t"></div><div class="s"></div></div>
-      <div class="ops"><button data-op="up" title="${tr("moveUp")}">↑</button><button data-op="down" title="${tr("moveDown")}">↓</button>
-      <button data-op="edit" title="${tr("edit")}">✎</button><button data-op="del" title="${tr("del")}">✕</button></div>`;
+      <div class="ops"><button class="local-only" data-op="up" title="${tr("moveUp")}">↑</button><button class="local-only" data-op="down" title="${tr("moveDown")}">↓</button>
+      <button class="admin-only" data-op="edit" title="${tr("edit")}">✎</button><button class="local-only" data-op="del" title="${tr("del")}">✕</button></div>`;
     const pick = li.querySelector(".pick");
     pick.checked = isOn(s);
     pick.addEventListener("click", (e) => e.stopPropagation());
@@ -272,6 +276,7 @@ onClosed($("dlgSong"), async () => {
   // 先在背景把這首的簡介語音準備好
   if (settings.engine === "gemini" && settings.speak) fetchTts(introScript(data), introLangFor(data)).catch(() => {});
   if (editing && editing.id === currentId) showInfo(editing);
+  if (PUBLIC_SITE) return toast(tr("siteSaved"), 5000);
   // 順便問要不要存檔（試算表的歌單存回試算表，其他存進歌單資料夾；直接覆寫，不再另外確認）
   if (await ask(tr(editing ? "savedAskEdit" : "savedAskAdd", { t: data.title, f: saveTarget() }))) saveOut();
 });
@@ -343,6 +348,7 @@ function fetchTts(text, lang = "zh-TW") {
     }).then(async (r) => {
       if (!r.ok) {
         const d = await r.json().catch(() => ({}));
+        if (d.notCached) throw Object.assign(new Error(d.error), { quiet: true });   // 公開網站的訪客：沒有現成語音，不用顯示錯誤
         if (d.quota) throw new Error(tr("ttsQuota", { t: fmtWait(d.retrySec) }));
         const m = String(d.error || tr("ttsFailed"));
         throw new Error(m.length > 120 ? m.slice(0, 120) + "…" : m);   // 原始錯誤太長時截短
@@ -374,7 +380,7 @@ function narrate(text, { lang = "zh-TW", onEnd, onProgress, onStatus } = {}) {
   const fallback = (msg) => {
     if (!alive()) return;
     token.audio = null;
-    onStatus?.(tr("ttsFallback", { m: msg }));
+    if (msg) onStatus?.(tr("ttsFallback", { m: msg }));
     browserSpeak(text, token, done, onProgress, lang);
   };
   if (settings.engine !== "gemini") { browserSpeak(text, token, done, onProgress, lang); return; }
@@ -389,7 +395,7 @@ function narrate(text, { lang = "zh-TW", onEnd, onProgress, onStatus } = {}) {
     a.onended = done;
     a.onerror = () => fallback(tr("ttsPlayFail"));
     if (!token.paused) a.play().catch(() => fallback(tr("ttsBlocked")));
-  }).catch((err) => fallback(err.message));
+  }).catch((err) => fallback(err.quiet ? "" : err.message));
 }
 
 function browserSpeak(text, token, done, onProgress, lang = "zh-TW") {
@@ -492,6 +498,7 @@ let phase = "idle";               // idle | intro | playing | paused | introPaus
 let introTimer = null, introLeft = 0, introMode = "timer", introEndTimer = null, shuffleNext = null;
 
 window.onYouTubeIframeAPIReady = () => {
+  if (player) return;
   const p = new YT.Player("player", {
     playerVars: { rel: 0, modestbranding: 1, playsinline: 1 },
     events: {
@@ -1112,6 +1119,28 @@ $("btnClearKey").onclick = async () => {
   refreshKeyStatus();
 };
 
+// ---------- 公開網站：管理者登入 ----------
+function showAdmin(on, err) {
+  siteAdmin = !!on;
+  document.documentElement.classList.toggle("admin", siteAdmin);
+  $("adminPass").hidden = $("btnAdminLogin").hidden = siteAdmin;
+  $("btnAdminLogout").hidden = !siteAdmin;
+  $("adminStatus").textContent = tr(err ? (T["admin_" + err] ? "admin_" + err : "admin_offline") : siteAdmin ? "adminOn" : "adminOff");
+  $("adminStatus").classList.toggle("err", !!err);
+}
+$("btnAdminLogin").onclick = async () => {
+  const password = $("adminPass").value;
+  if (!password) return;
+  const d = await postJson("/api/login", { password }).catch(() => ({ error: "offline" }));
+  $("adminPass").value = "";
+  showAdmin(d.admin, d.error);
+};
+$("btnAdminLogout").onclick = async () => {
+  const d = await postJson("/api/logout", {}).catch(() => ({ admin: true, error: "offline" }));
+  showAdmin(d.admin, d.error);
+};
+$("adminPass").onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); $("btnAdminLogin").click(); } };   // 不要變成按「完成」
+
 // ---------- CSV ----------
 function csvEscape(v) {
   v = String(v ?? "");
@@ -1249,11 +1278,12 @@ const saveOut = () => (settings.source === "sheet" ? saveToSheet() : saveToFolde
 
 async function initSheet() {
   try { sheetCfg = await (await fetch("/api/config")).json(); } catch { return; }
-  const on = !!(sheetCfg.sheetId || sheetCfg.scriptUrl);
+  if (PUBLIC_SITE) showAdmin(sheetCfg.admin);
+  const on = !!(PUBLIC_SITE || sheetCfg.sheetId || sheetCfg.scriptUrl);
   $("sheetBar").hidden = $("btnSheetSave").hidden = !on;
   fillSheetSelect();
   // 試算表為主：每次開網頁重新載入；本機改過還沒存回的分頁先保留
-  if (on && settings.source === "sheet") loadSheets({ keepDirty: true });
+  if (on && (PUBLIC_SITE || settings.source === "sheet")) loadSheets({ keepDirty: true });
 }
 
 function fillSheetSelect() {
@@ -1292,6 +1322,7 @@ async function loadSheets({ keepDirty = false } = {}) {
     await Promise.all(Array.from({ length: 6 }, async () => {
       while (next < tabs.length) {
         const i = next++;
+        if (PUBLIC_SITE) { got[i] = { text: tabs[i].csv, error: tabs[i].error }; continue; }   // 公開網站一次就給全部內容
         try { got[i] = { text: await readSheetText(tabs[i].gid) }; } catch (e) { got[i] = { error: e.message }; }
       }
     }));
@@ -1299,9 +1330,24 @@ async function loadSheets({ keepDirty = false } = {}) {
   } finally { if (seq === sheetLoadSeq) $("btnSheetReload").disabled = false; }
 }
 
+// 公開網站：試算表永遠照新的，訪客自己改過的欄位（喜好度、勾選…）疊上去。s.base 記每個欄位載入時的雜湊，用來認出改過哪些
+const MINE = [...FIELDS, "enabled"];
+const mineHash = (s, f) => hashText(String(f === "enabled" ? isOn(s) : s[f] ?? ""));
+function keepMine(list, olds, key) {
+  const was = new Map(olds.map((s) => [s.tab + "|" + (s.key0 ?? key(s)), s]));
+  for (const s of list) {
+    s.key0 = key(s);
+    s.base = Object.fromEntries(MINE.map((f) => [f, mineHash(s, f)]));
+    const o = was.get(s.tab + "|" + s.key0);
+    if (!o?.base) continue;
+    for (const f of MINE) if (mineHash(o, f) !== o.base[f]) { s[f] = o[f]; if (f === "intro") s.introLang = o.introLang; }
+  }
+  list.push(...olds.filter((s) => s.tab && !s.base));   // 管理者自己加的歌
+}
+
 function applySheets(tabs, got, keepDirty) {
   const wasSheet = settings.source === "sheet";
-  const dirty = new Set(keepDirty ? dirtySheets().map((x) => x.gid) : []);
+  const dirty = new Set(keepDirty && !PUBLIC_SITE ? dirtySheets().map((x) => x.gid) : []);
   // 同一首歌沿用原本的 id，隨機播放「這一輪播過」的紀錄才不會不見
   const key = (s) => videoId(s.youtube) + "|" + s.title;
   const old = new Map(), taken = new Set();
@@ -1324,8 +1370,10 @@ function applySheets(tabs, got, keepDirty) {
     if (id) s.id = id;
     taken.add(s.id);
   }
+  const olds = songs;
   songs = list;
   for (const x of sheets) if (x.fresh) { delete x.fresh; x.sig = rowsSig(x); }
+  if (PUBLIC_SITE) keepMine(songs, keepDirty ? olds : [], key);
   Object.assign(settings, { source: "sheet", sheets });
   if (!sheets.some((x) => x.gid === settings.sheetTab)) settings.sheetTab = "all";
   localStorage.setItem("vinyl.songs", JSON.stringify(songs));
@@ -1400,7 +1448,7 @@ $("sheetTab").onchange = () => {
   renderList();
 };
 $("btnSheetReload").onclick = async () => {
-  if (dirtySheets().length && !(await ask(tr("sheetDirtyAsk")))) return;
+  if (dirtySheets().length && !(await ask(tr(PUBLIC_SITE ? "siteDirtyAsk" : "sheetDirtyAsk")))) return;
   loadSheets();
 };
 $("btnSheetSave").onclick = () => {
@@ -1493,6 +1541,9 @@ function applyI18n() {
 }
 
 // ---------- 啟動 ----------
+if (PUBLIC_SITE) $("emptyHint").dataset.i18nHtml = "siteEmpty";
 setPhase("idle");
 applyI18n();
 initSheet();
+// YouTube 程式在瀏覽器快取裡時，可能比 app.js 先跑完，「準備好了」的通知就漏接了：自己補建播放器
+if (window.YT?.Player) window.onYouTubeIframeAPIReady();

@@ -57,6 +57,16 @@
 
 目前版本顯示在播放列右側。
 
+### 公開網站（Cloudflare）
+
+網址：<https://vinyl-concert.jamesldswang.workers.dev>。程式在 `cloudflare-site/`，畫面和本機版共用 `public/`。
+
+- 訪客可以聽歌、篩選、用音控；歌單是試算表的唯讀內容（約 5 分鐘更新一次），試算表要設成「知道連結的任何人」可檢視
+- 管理者在「設定」登入後可以編輯歌曲、用 AI 產生簡介和 Gemini 語音；產生過的語音訪客也聽得到。編輯只存在自己的瀏覽器，不會寫回試算表，要保留請匯出 CSV
+- 設定或更換管理密碼（至少 12 個字元，換了之後舊的登入會失效）：在 `cloudflare-site` 資料夾執行 `npx wrangler secret put ADMIN_PASSWORD`，再輸入密碼
+- 改了 `public/` 或 Worker 之後重新部署：在 `cloudflare-site` 執行 `npx wrangler deploy`
+- 本機模擬：在 `cloudflare-site` 執行 `npx wrangler dev`，網址 `http://localhost:5179`；金鑰放 `.dev.vars`（不進 git）
+
 ### 用 Google 帳號同步音控同義字
 
 同義字存在你自己 Google 雲端硬碟的「應用程式專用空間」，程式看不到雲端硬碟裡的其他檔案。第一次要先建立憑證檔（只做一次）：

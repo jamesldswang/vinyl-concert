@@ -12,6 +12,9 @@ description: 維護「黑膠音樂會」（D:\Personal_Git\vinyl-concert，本�
 | 檔案 | 內容 |
 |------|------|
 | `server.js` | Node 內建 http 伺服器（不用 Express），埠 5178，只聽 127.0.0.1。路由：`/api/intro`（Gemini 產生簡介，結構化輸出）、`/api/tts`（Gemini 語音合成）、`/api/config`（GET 回傳 `hasKey`、`version`、`csvFolder`；POST 存金鑰）、`/api/csv-folder`（POST 改歌單資料夾）、`/api/csv/list`、`/api/csv/file?name=`（GET 讀原始位元組、POST `{text}` 存檔並加 BOM）、`/api/sheet-config`（POST 存試算表設定）、`/api/sheet/tabs`、`/api/sheet/read?gid=`（回傳 CSV）、`/api/sheet/write?gid=`（POST `{header, rows}` 轉給 Apps Script）、其餘為 `public/` 靜態檔 |
+| `gemini.js` | 本機 `server.js` 和公開網站 Worker 共用：簡介提示詞與 `generateIntro()`、語音風格與 `ttsBody()`、快取識別 `ttsCacheText()`、`parseTabs()`。不能用 Node 專用模組 |
+| `cloudflare-site/` | 公開網站，見下方「公開網站」 |
+| `public/site.js` | `PUBLIC_SITE`：本機 false，網站由 `build.mjs` 改成 true |
 | `google.js` | Google 帳號登入（OAuth 電腦版應用程式、PKCE、轉回 `http://127.0.0.1:埠/?state=…`）與同義字同步（Drive `appDataFolder` 的 `synonyms.json`）。路由 `/api/google/status、client、login、logout、sync` 都是 POST 並檢查 `fromThisPage()`；token 不傳給網頁 |
 | `public/index.html` | 版面：外框、標題與齒輪選單、正在播放、客廳場景、播放列、今晚曲目、對話框（編輯歌曲、設定）、亮度遮罩 `#dimmer` |
 | `public/i18n.js` | 多語言文字：`T`（介面字串，每個 key 是［繁中, 簡中, 英文］）、`UI_LANGS`、`INTRO_LANGS`（簡介可用：zh-TW、zh-CN、en、ja、ko）、`SONG_LANGS`／`LANG_NAMES`／`LANG_SHORT`（歌曲語言分類：zh 中文〔繁簡粵都算〕、en、ja、ko、nan 台語、other；`LANG_NAMES` 是選單用、附該語言自己的寫法，`LANG_SHORT` 是清單與 CSV 用的短名稱）、`INTRO_TEMPLATES`（沒有簡介稿時自動組成的開場白，每種簡介語言一個）。在 `app.js` 之前載入 |
@@ -50,6 +53,16 @@ description: 維護「黑膠音樂會」（D:\Personal_Git\vinyl-concert，本�
 - 前端 `parseSongs(rows)` 是 CSV 匯入與試算表共用的解析：找含「歌名」的那列當表頭；未知欄位存 `s.extra`。`buildSheetRows()` 依 `settings.sheetHeader` 排列寫回，序號重編，新歌的「分類」用該分頁最常見的值。
 - `loadSheets()` 每次重讀分頁清單並載入所有分頁，合併成一份 `songs`，每首歌的 `s.tab` 是分頁 gid；`settings.sheets` 記每個分頁的 `{gid, name, header, hash, sig}`。`settings.sheetTab`（"all" 或 gid）只是篩選（`matchTab`，也決定播放範圍）。沒有「歌名」表頭的分頁略過；讀取失敗的分頁沿用上次的歌。
 - `settings.source === "sheet"` 時存檔（`saveOut()`）寫回試算表，否則存資料夾 CSV。`dirtySheets()` 比對 `sig`（載入時 `buildSheetRows(sheet)` 的雜湊）找出本機改過的分頁，只寫回這些；開網頁時改過的分頁保留、其他照常更新。`hash` 是分頁 CSV 的雜湊，存回前重讀比對，不同就先 confirm，避免蓋掉另一個 AI 換的曲子。重新載入時同一首歌沿用原本的 id，隨機播放紀錄不會不見。
+
+## 公開網站（Cloudflare）
+
+- 網址 https://vinyl-concert.jamesldswang.workers.dev，Worker 名稱 `vinyl-concert`。`build.mjs` 把 `public/` 複製到 `dist/`；在 `cloudflare-site` 執行 `npx wrangler deploy`（部署前先問使用者）。改 `public/` 時兩邊都要測。
+- Secret：`GEMINI_KEY`、`SHEET_ID`、`ADMIN_PASSWORD`（使用者自己輸入，少於 12 字元或沒設就不能登入）。公開 repo，不要把試算表 ID、金鑰寫進 `wrangler.toml`。
+- Worker 只有 `/api/config`、`sheet/tabs`（連同 CSV 一次回傳）、`tts`、`login`、`logout`、`intro`。不提供寫回，也不要帶 Apps Script 密碼。花額度的路由都要過 `isAdmin()`。
+- KV：`sheets` 是整份歌單快照（5 分鐘；免費方案一天只能寫 1000 次，不要拆成一分頁一筆）；`tts:`＋SHA-1 是語音，識別方式和本機 `tts-cache/` 一樣，檔案可以直接搬上去。
+- 隱藏元件用 class：`local-only`（只有本機）、`admin-only`（網站要登入）、`site-only`（只有網站）。新增本機才有的音控指令要加進 `voice.js` 的 `LOCAL_ONLY`。
+- 網站的歌單永遠以試算表為準，使用者改過的欄位由 `keepMine()` 疊上去（`s.base` 是載入時各欄的雜湊）。
+- 本機模擬用 port 5179（已登記）。
 
 ## 播放注意事項
 

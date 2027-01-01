@@ -509,3 +509,7 @@ dialog textarea { resize: vertical; line-height: 1.7; font-family: var(--serif);
 .syn-row small { grid-column: 2 / -1; color: #b03a1e; }
 .syn-row small:empty { display: none; }
 @media (max-width: 640px) { .syn-row { grid-template-columns: 1fr auto; } .syn-row textarea { grid-column: 1 / -1; } .syn-row small { grid-column: 1 / -1; } }
+
+/* 公開網站（site.js 的 PUBLIC_SITE）：只有本機能用的、要管理者登入的、網站才有的 */
+.public-site .local-only, .public-site:not(.admin) .admin-only, html:not(.public-site) .site-only { display: none !important; }
+.g-btns input { flex: 1; min-width: 160px; }

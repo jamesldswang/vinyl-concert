@@ -1,0 +1,28 @@
+# 黑膠音樂會公開網站。部署：在這個資料夾執行 npx wrangler deploy
+# 金鑰和密碼不要寫在這裡，用 npx wrangler secret put GEMINI_KEY（另外還有 SHEET_ID、ADMIN_PASSWORD）
+name = "vinyl-concert"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = true
+preview_urls = false
+
+[build]
+command = "node build.mjs"
+
+[assets]
+directory = "dist"
+run_worker_first = ["/api/*"]
+
+[dev]
+port = 5179   # 登記在 REMEMBER.md，不要用預設的 8787
+
+[[kv_namespaces]]
+binding = "STORE"
+id = "3e84137a258745c4b80cf0661f40f265"
+
+# 登入：同一個 IP 每分鐘最多試 5 次
+[[ratelimits]]
+name = "LOGIN_LIMIT"
+namespace_id = "1001"
+simple = { limit = 5, period = 60 }
